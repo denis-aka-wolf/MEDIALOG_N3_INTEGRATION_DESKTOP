@@ -14,6 +14,8 @@ dependencies:
   path: ^1.9.0
   sqflite_common_ffi: ^2.3.4+4
   sqlite3_flutter_libs: ^0.5.29
+  medialog_native_mtls:
+    path: packages/medialog_native_mtls
 
 dev_dependencies:
   flutter_test:
