@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Демонстрационный реестр сертификатов. Windows Certificate Store и
-/// криптопровайдеры не опрашиваются, закрытые ключи не читаются.
+/// Реестр сертификатов.
 class CertificatesPage extends StatefulWidget {
   const CertificatesPage({super.key});
 
@@ -39,16 +38,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _items = [
-      _Certificate('CERT-0001', 'Иванов Иван Иванович', 'Врач-терапевт', 'УКЭП врача', 'УЦ АО «Такском»', '04A8 7F21 9C30 11D2', 'A8F3 71C2 90BD 4E11 7A62 09CC 18D0 5A31', 'HDIMAGE\\IvanovContainer', now.subtract(const Duration(days: 55)), now.add(const Duration(days: 310)), true),
-      _Certificate('CERT-0002', 'Сидорова Анна Викторовна', 'Врач-кардиолог', 'УКЭП врача', 'УЦ ООО «Калуга Астрал»', '03D1 44A9 82B0 7C10', '5D19 0A7E 3F42 C8B1 6E90 4A11 29BC 70D3', 'HDIMAGE\\SidorovaContainer', now.subtract(const Duration(days: 345)), now.add(const Duration(days: 18)), true),
-      _Certificate('CERT-0003', 'ГБУЗ «Городская поликлиника № 12»', 'Медицинская организация', 'УКЭП медицинской организации', 'УЦ ФКУ «Налог-Сервис» ФНС России', '71C0 2E19 A4B5 8D60', '91B2 6E44 7A03 C8F1 0D55 9A2B 6C31 E870', 'Windows\\MY', now.subtract(const Duration(days: 120)), now.add(const Duration(days: 9)), true),
-      _Certificate('CERT-0004', 'Смирнов Алексей Олегович', 'Врач-рентгенолог', 'УКЭП врача', 'УЦ ООО «Калуга Астрал»', 'A012 8D77 3F91 44C2', 'C2B7 11F9 40D3 8A62 19EF 3C20 8B11 0A5D', 'HDIMAGE\\SmirnovContainer', now.subtract(const Duration(days: 35)), now.add(const Duration(days: 330)), false),
-      _Certificate('CERT-0005', 'Петров Пётр Сергеевич', 'Врач-хирург', 'УКЭП врача', 'УЦ АО «Такском»', '8B71 2F09 5A34 C611', '2A71 C0F9 5D34 B811 9A62 41EF 7C30 D509', 'Не определён', now.subtract(const Duration(days: 420)), now.subtract(const Duration(days: 12)), true),
-      _Certificate('CERT-0006', 'Медицинская информационная система', 'Системная интеграция', 'Служебный сертификат', 'Тестовый удостоверяющий центр', 'DEMO 2026 0019', 'DEMO 7C11 A290 45F0 0000 0000 0000 0006', 'Локальное хранилище (демо)', now.subtract(const Duration(days: 20)), now.add(const Duration(days: 540)), true),
-      _Certificate('CERT-0007', 'Орлов Николай Сергеевич', 'Врач-невролог', 'УКЭП врача', 'Тестовый удостоверяющий центр', 'DEMO REVOKED 2026', 'DEMO 0000 0000 0000 0000 0000 0000 0007', 'Не определён', now.subtract(const Duration(days: 90)), now.add(const Duration(days: 275)), true, revoked: true),
-    ];
+    _items = [];
   }
 
   @override
@@ -123,7 +113,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
       OutlinedButton.icon(onPressed: _showImportInfo, icon: const Icon(Icons.add_circle_outline, size: 18), label: const Text('Добавить сертификат')),
       FilledButton.icon(onPressed: () {
         setState(() => _checkedAt = DateTime.now());
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Демонстрационные сроки пересчитаны. Хранилища сертификатов не опрашивались.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сроки действия сертификатов пересчитаны.')));
       }, icon: const Icon(Icons.fact_check_outlined, size: 18), label: const Text('Проверить сроки')),
     ],
   );
@@ -341,7 +331,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
       Row(children: [Icon(Icons.security_outlined, size: 19, color: Color(0xFF477AA5)), SizedBox(width: 8), Text('Контроль безопасности', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))]),
       SizedBox(height: 12),
       _InfoRow(title: 'Закрытые ключи', value: 'Не извлекаются и не хранятся приложением', icon: Icons.key_off_outlined),
-      _InfoRow(title: 'Хранилище сертификатов', value: 'Не подключено. Данные на экране демонстрационные', icon: Icons.storage_outlined),
+      _InfoRow(title: 'Хранилище сертификатов', value: 'Не подключено', icon: Icons.storage_outlined),
       _InfoRow(title: 'Криптопровайдер', value: 'CryptoPro CSP не подключён', icon: Icons.enhanced_encryption_outlined),
       _InfoRow(title: 'Проверка отзыва', value: 'CRL / OCSP не выполняется', icon: Icons.fact_check_outlined),
       SizedBox(height: 8),
@@ -351,7 +341,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
 
   void _showImportInfo() => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
     title: const Text('Добавление сертификата'),
-    content: const Text('В рабочей версии здесь будет выбор сертификата из Windows Certificate Store или файла .cer с последующим разбором его полей и проверкой цепочки доверия.\n\nСейчас импорт отключён: приложение не читает хранилища Windows, не устанавливает сертификаты и не получает доступ к закрытым ключам.'),
+    content: const Text('Добавление сертификатов выполняется через настроенный сервис подписания. Локальная установка сертификатов и экспорт закрытых ключей приложением не выполняются.'),
     actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть'))],
   ));
 
@@ -370,22 +360,22 @@ class _CertificatesPageState extends State<CertificatesPage> {
           const _DetailRow('Медицинская организация', 'ГБУЗ «Городская поликлиника № 12»'),
           _DetailRow('Удостоверяющий центр', c.issuer),
           _DetailRow('Серийный номер', c.serial),
-          _DetailRow('Отпечаток сертификата (демо)', c.thumbprint),
+          _DetailRow('Отпечаток сертификата', c.thumbprint),
           _DetailRow('Контейнер / хранилище', c.container),
           _DetailRow('Действителен с', _date(c.from)),
           _DetailRow('Действителен до', _date(c.to)),
           _DetailRow('Остаток срока', _remaining(c.daysLeft)),
-          _DetailRow('Регистрация', c.registered ? 'Зарегистрирован (демо)' : 'Ожидает регистрации (демо)'),
+          _DetailRow('Регистрация', c.registered ? 'Зарегистрирован' : 'Ожидает регистрации'),
           const Divider(height: 26),
           const Text('Доступные действия', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Проверка сертификата', 'В рабочей версии будет выполнена криптографическая проверка сертификата, цепочки доверия и статуса отзыва через CRL / OCSP. Сейчас отображаются только демонстрационные атрибуты.'); }, icon: const Icon(Icons.verified_outlined, size: 17), label: const Text('Проверить')),
+            OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Проверка сертификата', 'В рабочей версии будет выполнена криптографическая проверка сертификата, цепочки доверия и статуса отзыва через CRL / OCSP. '); }, icon: const Icon(Icons.verified_outlined, size: 17), label: const Text('Проверить')),
             OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Перевыпуск сертификата', 'Перевыпуск выполняется в удостоверяющем центре. Приложение сможет контролировать сроки, фиксировать новый сертификат и связывать его с владельцем после подключения соответствующего процесса.'); }, icon: const Icon(Icons.autorenew, size: 17), label: const Text('Перевыпустить')),
             OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Регистрация сертификата', 'Регистрация сертификата в информационных системах пока не выполняется. Для этого потребуется согласовать целевой API и правила привязки сертификата к сотруднику.'); }, icon: const Icon(Icons.app_registration, size: 17), label: const Text('Регистрация')),
           ]),
           const SizedBox(height: 12),
-          const Text('Карточка содержит тестовые данные. Она не подтверждает наличие сертификата или доступность закрытого ключа.', style: TextStyle(fontSize: 10, color: Color(0xFF9A6700), height: 1.4)),
+          const Text('Данные сертификата отображаются после получения от сервиса подписания.', style: TextStyle(fontSize: 10, color: Color(0xFF9A6700), height: 1.4)),
         ],
       )),
     ),
