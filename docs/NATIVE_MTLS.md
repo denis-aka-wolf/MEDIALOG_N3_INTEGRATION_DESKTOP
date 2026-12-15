@@ -36,7 +36,7 @@ Dart entry point: `package:medialog_native_mtls/medialog_native_mtls.dart`.
 
 The application wrapper is `lib/services/native_mtls_client.dart`; Signing Service API calls are wrapped by `SigningServiceClient`.
 
-The settings screen stores the HTTPS base URL and selected thumbprint in SQLite and tests access using `GET /api/v1/admin/status`. A successful result confirms both mTLS authentication and the Admin role.
+The settings screen stores the HTTPS base URL and selected thumbprint in SQLite and tests access using `GET /api/v1/admin/clients`. A successful result confirms both mTLS authentication and the Admin role.
 
 ## Build
 
