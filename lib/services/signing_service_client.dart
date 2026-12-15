@@ -77,7 +77,7 @@ class SigningServiceClient {
   }) async {
     final response = await _request(
       serverAddress: serverAddress,
-      path: '/api/v1/admin/status',
+      path: '/api/v1/admin/clients',
       clientCertificateThumbprint: clientCertificateThumbprint,
     );
     return _checkResult(response);
