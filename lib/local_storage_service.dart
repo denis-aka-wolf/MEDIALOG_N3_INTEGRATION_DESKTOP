@@ -7,7 +7,7 @@ class LocalStorageService {
   LocalStorageService._();
   static final LocalStorageService instance = LocalStorageService._();
   static const _databaseName = 'medialog_n3.sqlite';
-  static const _schemaVersion = 3;
+  static const _schemaVersion = 4;
   Database? _database;
   String? _directoryPath;
   String? _configurationPath;
@@ -97,8 +97,10 @@ class LocalStorageService {
     await db.execute('''CREATE TABLE crypto_certificates (
       id INTEGER PRIMARY KEY AUTOINCREMENT, thumbprint TEXT NOT NULL UNIQUE,
       serial_number TEXT, subject TEXT, issuer TEXT, valid_from TEXT, valid_to TEXT,
-      has_private_key INTEGER NOT NULL DEFAULT 0, provider TEXT, container_name TEXT,
-      revoked INTEGER, checked_at TEXT NOT NULL, source TEXT NOT NULL)''');
+      has_private_key INTEGER NOT NULL DEFAULT 0, date_range_valid INTEGER NOT NULL DEFAULT 0,
+      is_ready_for_signing INTEGER NOT NULL DEFAULT 0, provider TEXT, container_name TEXT,
+      revoked INTEGER, checked_at TEXT NOT NULL, source TEXT NOT NULL,
+      source_present INTEGER NOT NULL DEFAULT 1)''');
     await db.execute('CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)');
     await db.execute('''CREATE TABLE sync_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, started_at TEXT NOT NULL,
@@ -146,6 +148,19 @@ class LocalStorageService {
       final certificateColumns = await db.rawQuery('PRAGMA table_info(doctor_certificates)');
       if (!certificateColumns.any((row) => row['name'] == 'source_present')) {
         await db.execute('ALTER TABLE doctor_certificates ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
+      }
+    }
+    if (oldVersion < 4) {
+      final cryptoColumns = await db.rawQuery('PRAGMA table_info(crypto_certificates)');
+      final cryptoNames = cryptoColumns.map((row) => row['name']).toSet();
+      if (!cryptoNames.contains('date_range_valid')) {
+        await db.execute('ALTER TABLE crypto_certificates ADD COLUMN date_range_valid INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!cryptoNames.contains('is_ready_for_signing')) {
+        await db.execute('ALTER TABLE crypto_certificates ADD COLUMN is_ready_for_signing INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!cryptoNames.contains('source_present')) {
+        await db.execute('ALTER TABLE crypto_certificates ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
       }
     }
     // Последующие изменения структуры добавляются отдельными миграциями.
