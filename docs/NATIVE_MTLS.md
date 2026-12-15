@@ -22,9 +22,10 @@ These client mTLS certificates identify a workstation/application to the Signing
 
 - HTTPS URLs only; embedded URL credentials are rejected.
 - Standard Windows TLS certificate and server-name validation remains enabled.
+- HTTP redirects are disabled so the client certificate cannot be forwarded to another origin.
 - No callback disables TLS validation.
 - Header CR/LF injection is rejected.
-- Request bodies are limited to 32 MiB and response bodies to 64 MiB.
+- Request bodies are limited to 32 MiB and response bodies to 64 MiB. Connection, send and receive timeouts are bounded; the response timeout is 120 seconds for full Medialog snapshots.
 - WinHTTP uses the system proxy configuration and bounded timeouts.
 
 ## API
