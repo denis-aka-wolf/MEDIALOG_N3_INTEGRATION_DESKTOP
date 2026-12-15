@@ -198,7 +198,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
             )
           else
             DropdownButtonFormField<String>(
-              value: _selectedThumbprint,
+              initialValue: _selectedThumbprint,
               isExpanded: true,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.verified_user_outlined),
