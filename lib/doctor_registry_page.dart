@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'data/doctor_repository.dart';
 import 'local_storage_service.dart';
+import 'services/medialog_sync_service.dart';
 
 class DoctorRegistryPage extends StatefulWidget {
   const DoctorRegistryPage({super.key});
@@ -19,6 +20,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
   int _offset = 0;
   static const int _pageSize = 100;
   bool _hasMore = false;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -54,6 +56,24 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
     }
   }
 
+  Future<void> _synchronize() async {
+    setState(() { _syncing = true; _error = null; });
+    try {
+      final result = await MedialogSyncService().synchronize();
+      _offset = 0;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Синхронизация завершена: врачей ${result.doctorsReceived}, сертификатов ${result.certificatesReceived}.'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
   String _displayName(DoctorRecord doctor) {
     final name = doctor.surnameIo?.trim();
     if (name != null && name.isNotEmpty) return name;
@@ -75,8 +95,16 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
         const SizedBox(height: 18),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Spacer(),
+          FilledButton.icon(
+            onPressed: _loading || _syncing ? null : _synchronize,
+            icon: _syncing
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.sync, size: 17),
+            label: const Text('Синхронизировать с Медиалогом'),
+          ),
+          const SizedBox(width: 8),
           OutlinedButton.icon(
-            onPressed: _loading ? null : _load,
+            onPressed: _loading || _syncing ? null : _load,
             icon: const Icon(Icons.refresh, size: 17),
             label: const Text('Обновить'),
           ),
