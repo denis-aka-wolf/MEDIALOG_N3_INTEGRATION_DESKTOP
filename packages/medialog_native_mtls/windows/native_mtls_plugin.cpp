@@ -124,8 +124,10 @@ Encodable DoRequest(const Map& args) {
   URL_COMPONENTS parts{}; parts.dwStructSize=sizeof(parts);
   parts.dwSchemeLength=static_cast<DWORD>(-1); parts.dwHostNameLength=static_cast<DWORD>(-1);
   parts.dwUrlPathLength=static_cast<DWORD>(-1); parts.dwExtraInfoLength=static_cast<DWORD>(-1);
-  if(!WinHttpCrackUrl(url.c_str(),0,0,&parts) || parts.nScheme!=INTERNET_SCHEME_HTTPS)
-    return Encodable(Map{{Encodable("error"),Encodable("Only valid HTTPS URLs are accepted")}});
+  if(!WinHttpCrackUrl(url.c_str(),0,0,&parts) ||
+     parts.nScheme!=INTERNET_SCHEME_HTTPS ||
+     parts.dwUserNameLength != 0 || parts.dwPasswordLength != 0)
+    return Encodable(Map{{Encodable("error"),Encodable("Only HTTPS URLs without embedded credentials are accepted")}});
   std::wstring host(parts.lpszHostName,parts.dwHostNameLength);
   std::wstring path(parts.lpszUrlPath,parts.dwUrlPathLength);
   if(parts.dwExtraInfoLength) path.append(parts.lpszExtraInfo,parts.dwExtraInfoLength);
@@ -158,8 +160,15 @@ Encodable DoRequest(const Map& args) {
   if(header_value && std::holds_alternative<Map>(*header_value)){
     for(const auto& pair:std::get<Map>(*header_value)){
       if(std::holds_alternative<std::string>(pair.first) && std::holds_alternative<std::string>(pair.second)){
-        headers+=Utf8ToWide(std::get<std::string>(pair.first));headers+=L": ";
-        headers+=Utf8ToWide(std::get<std::string>(pair.second));headers+=L"\r\n";
+        const auto& header_name = std::get<std::string>(pair.first);
+        const auto& header_content = std::get<std::string>(pair.second);
+        if (header_name.find_first_of("\\r\\n:") != std::string::npos ||
+            header_content.find_first_of("\\r\\n") != std::string::npos) {
+          CertFreeCertificateContext(cert); CertCloseStore(store,0);
+          return Encodable(Map{{Encodable("error"),Encodable("Invalid HTTP header name or value")}});
+        }
+        headers+=Utf8ToWide(header_name);headers+=L": ";
+        headers+=Utf8ToWide(header_content);headers+=L"\r\n";
       }
     }
   }
@@ -171,6 +180,12 @@ Encodable DoRequest(const Map& args) {
       const auto& s=std::get<std::string>(*body_arg);body.assign(s.begin(),s.end());
     }
   }
+  constexpr size_t kMaxRequestBytes = 32 * 1024 * 1024;
+  constexpr size_t kMaxResponseBytes = 64 * 1024 * 1024;
+  if (body.size() > kMaxRequestBytes) {
+    CertFreeCertificateContext(cert); CertCloseStore(store,0);
+    return Encodable(Map{{Encodable("error"),Encodable("Request body exceeds 32 MiB")}});
+  }
   BOOL sent=WinHttpSendRequest(h.request,headers.empty()?WINHTTP_NO_ADDITIONAL_HEADERS:headers.c_str(),
       headers.empty()?0:static_cast<DWORD>(headers.size()),body.empty()?WINHTTP_NO_REQUEST_DATA:body.data(),
       static_cast<DWORD>(body.size()),static_cast<DWORD>(body.size()),0);
@@ -181,7 +196,9 @@ Encodable DoRequest(const Map& args) {
   std::vector<uint8_t> response;
   if(ok){
     for(;;){DWORD available=0;if(!WinHttpQueryDataAvailable(h.request,&available)||available==0)break;
-      size_t old=response.size();response.resize(old+available);DWORD read=0;
+      size_t old=response.size();
+      if (old + static_cast<size_t>(available) > kMaxResponseBytes) { ok=false; break; }
+      response.resize(old+available);DWORD read=0;
       if(!WinHttpReadData(h.request,response.data()+old,available,&read)){ok=false;break;}response.resize(old+read);if(read==0)break;
     }
   }
@@ -189,7 +206,7 @@ Encodable DoRequest(const Map& args) {
   std::wstring raw_headers;
   if(header_size){raw_headers.resize(header_size/sizeof(wchar_t));if(WinHttpQueryHeaders(h.request,WINHTTP_QUERY_RAW_HEADERS_CRLF,WINHTTP_HEADER_NAME_BY_INDEX,raw_headers.data(),&header_size,WINHTTP_NO_HEADER_INDEX))raw_headers.resize(wcslen(raw_headers.c_str()));}
   CertFreeCertificateContext(cert);CertCloseStore(store,0);
-  if(!ok)return Encodable(Map{{Encodable("error"),Encodable("WinHTTP request failed; TLS validation remains enabled")}});
+  if(!ok)return Encodable(Map{{Encodable("error"),Encodable("WinHTTP request failed, response too large, or TLS validation failed; TLS validation remains enabled")}});
   Map result;
   result[Encodable("statusCode")]=Encodable(static_cast<int>(status));
   result[Encodable("headers")]=Encodable(WideToUtf8(raw_headers));
