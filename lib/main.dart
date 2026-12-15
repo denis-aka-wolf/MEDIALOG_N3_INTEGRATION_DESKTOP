@@ -93,7 +93,18 @@ class _ColumnSettingsStore {
     if (_loaded) return;
     _loading ??= () async {
       try {
-        final stored = await LocalStorageService.instance.getPreference('column_preferences');
+        var stored = await LocalStorageService.instance.getPreference('column_preferences');
+        if (stored == null) {
+          // Однократно переносим настройки колонок из прежнего JSON-файла.
+          final root = Platform.environment['APPDATA'] ??
+              Platform.environment['LOCALAPPDATA'] ??
+              Platform.environment['HOME'] ?? Directory.systemTemp.path;
+          final legacyFile = File('$root${Platform.pathSeparator}MedialogN3${Platform.pathSeparator}column_preferences.json');
+          if (await legacyFile.exists()) {
+            stored = await legacyFile.readAsString();
+            await LocalStorageService.instance.setPreference('column_preferences', stored);
+          }
+        }
         if (stored != null) {
           final decoded = jsonDecode(stored);
           if (decoded is Map<String, dynamic>) {
