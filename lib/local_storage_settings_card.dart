@@ -93,6 +93,11 @@ class _LocalStorageSettingsCardState extends State<LocalStorageSettingsCard> {
               onPressed: _busy || _storage.directoryPath == null ? null : _openDirectory,
               icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Открыть каталог')),
           ]),
+          if (_storage.usedFallbackDirectory) ...[
+            const SizedBox(height: 10),
+            const Text('Каталог рядом с приложением недоступен для записи. Используется резервный каталог в профиле Windows. Вы можете выбрать другой каталог.',
+              style: TextStyle(fontSize: 11, color: Color(0xFFB54708))),
+          ],
           const SizedBox(height: 8),
           const Text('По умолчанию данные размещаются в папке data рядом с EXE. При переносе существующая база копируется в новый каталог. Настройка расположения хранится отдельно в профиле Windows, чтобы выбранный каталог сохранялся между обновлениями приложения.',
             style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
