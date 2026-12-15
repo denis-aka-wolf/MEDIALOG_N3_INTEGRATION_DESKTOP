@@ -281,7 +281,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
                               const SizedBox(width: 6),
                               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(
-                                  'Совпадение по ${match.matchType == 'serialNumber' ? 'серийному номеру' : 'SHA-1 thumbprint'}',
+                                  'Совпадение по ${match.matchType == "serialNumber" ? "серийному номеру" : "SHA-1 thumbprint"}',
                                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
                                 ),
                                 Text(match.subject ?? 'Владелец сертификата не указан',
