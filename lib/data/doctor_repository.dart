@@ -406,8 +406,53 @@ class DoctorRepository {
     return matches;
   }
 
-  static String _normalizeHex(String value) =>
-      value.toUpperCase().replaceAll(RegExp(r'[^0-9A-F]'), '');
+  static String _normalizeHex(String value) {
+    var normalized = value.trim().replaceFirst(RegExp(r'^0x', caseSensitive: false), '');
+    if (normalized.isEmpty ||
+        !RegExp(r'^[0-9A-Fa-f\\s:-]+
+
+  static String? _encryptedSnilsValue(Map<String, Object?> row, String key) {
+    final value = _stringValue(row[key]);
+    if (value == null || value.isEmpty) return null;
+    if (!value.startsWith('enc:v1:')) {
+      throw FormatException('$key должен содержать значение, зашифрованное доверенным серверным компонентом. Открытый СНИЛС запрещено сохранять в SQLite.');
+    }
+    return value;
+  }
+
+  static int _requiredInt(Map<String, Object?> row, String key) {
+    final value = _intValue(row[key]);
+    if (value == null) throw FormatException('В ответе Медиалога отсутствует обязательное поле $key.');
+    return value;
+  }
+
+  static int? _intValue(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString());
+  }
+
+  static String? _stringValue(Object? value) => value?.toString();
+
+  static String? _dateValue(Object? value) {
+    if (value == null) return null;
+    if (value is DateTime) return value.toIso8601String();
+    return value.toString();
+  }
+
+  static bool _boolValue(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final normalized = value?.toString().toLowerCase();
+    return normalized == '1' || normalized == 'true' || normalized == 'yes';
+  }
+}
+).hasMatch(normalized)) {
+      return '';
+    }
+    return normalized.toUpperCase().replaceAll(RegExp(r'[^0-9A-F]'), '');
+  }
 
   static String? _encryptedSnilsValue(Map<String, Object?> row, String key) {
     final value = _stringValue(row[key]);
