@@ -172,7 +172,7 @@ else {
 $UpdatedPubspec = [regex]::Replace(
     $Pubspec,
     '(?m)^(version:\s*)[''"]?\d+\.\d+\.\d+(?:\+\d+)?[''"]?\s*$',
-    "\${1}$NextVersionInPubspec",
+    "version: $NextVersionInPubspec",
     1
 )
 if ($UpdatedPubspec -eq $Pubspec) {
