@@ -26,6 +26,10 @@ class MedialogSyncService {
       serverAddress: serverAddress,
       clientCertificateThumbprint: thumbprint,
     );
+    final cryptoProCertificates = await _client.fetchCryptoProCertificates(
+      serverAddress: serverAddress,
+      clientCertificateThumbprint: thumbprint,
+    );
     final rawDoctors = snapshot['doctors'];
     final rawCertificates = snapshot['certificates'];
     if (rawDoctors is! List || rawCertificates is! List) {
@@ -38,6 +42,7 @@ class MedialogSyncService {
     return DoctorRepository(_storage.database).applySnapshot(
       doctors: doctors,
       certificates: certificates,
+      cryptoCertificates: cryptoProCertificates.map((row) => Map<String, Object?>.from(row)).toList(growable: false),
     );
   }
 
