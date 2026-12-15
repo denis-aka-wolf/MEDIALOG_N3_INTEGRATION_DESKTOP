@@ -117,21 +117,28 @@ class LocalStorageService {
   }
 
   Future<void> _upgradeSchema(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      final columns = await db.rawQuery('PRAGMA table_info(doctors)');
-      final names = columns.map((row) => row['name']).toSet();
-      if (names.contains('snils')) {
-        await db.execute('ALTER TABLE doctors RENAME COLUMN snils TO snils_encrypted');
-      }
-      if (names.contains('sys_snils')) {
-        await db.execute('ALTER TABLE doctors RENAME COLUMN sys_snils TO sys_snils_encrypted');
-      }
-    }
     if (oldVersion < 3) {
       final doctorColumns = await db.rawQuery('PRAGMA table_info(doctors)');
-      if (!doctorColumns.any((row) => row['name'] == 'source_present')) {
+      final doctorNames = doctorColumns.map((row) => row['name']).toSet();
+
+      // Старые значения SNILS не переименовываем в *_encrypted: это мог бы
+      // быть открытый текст. Удаляем их при миграции, пока не настроено шифрование.
+      if (doctorNames.contains('snils')) {
+        await db.execute('ALTER TABLE doctors DROP COLUMN snils');
+      }
+      if (doctorNames.contains('sys_snils')) {
+        await db.execute('ALTER TABLE doctors DROP COLUMN sys_snils');
+      }
+      if (!doctorNames.contains('snils_encrypted')) {
+        await db.execute('ALTER TABLE doctors ADD COLUMN snils_encrypted TEXT');
+      }
+      if (!doctorNames.contains('sys_snils_encrypted')) {
+        await db.execute('ALTER TABLE doctors ADD COLUMN sys_snils_encrypted TEXT');
+      }
+      if (!doctorNames.contains('source_present')) {
         await db.execute('ALTER TABLE doctors ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
       }
+
       final certificateColumns = await db.rawQuery('PRAGMA table_info(doctor_certificates)');
       if (!certificateColumns.any((row) => row['name'] == 'source_present')) {
         await db.execute('ALTER TABLE doctor_certificates ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
