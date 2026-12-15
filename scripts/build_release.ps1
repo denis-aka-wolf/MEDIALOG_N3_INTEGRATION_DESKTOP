@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Version,
     [string]$Date = (Get-Date -Format "yyyy-MM-dd"),
@@ -7,7 +7,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-function Stop-Build([string]$Message) {
+function Stop-Build {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Message
+    )
+
     Write-Host ""
     Write-Host "[ОШИБКА] $Message" -ForegroundColor Red
     exit 1
@@ -84,7 +89,7 @@ $Branch = git branch --show-current
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Branch)) {
     Stop-Build "Не удалось определить текущую Git-ветку."
 }
-git remote get-url origin *> $null
+git remote get-url origin 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) {
     Stop-Build "Не настроен Git remote origin. Невозможно отправить новую версию в репозиторий."
 }
@@ -149,15 +154,16 @@ if (-not (Test-Path -LiteralPath $ExecutablePath -PathType Leaf)) {
     Stop-Build "Исполняемый файл не был скопирован в каталог релиза: $ExecutablePath"
 }
 
-$BuildInfo = @"
-MEDIALOG N3 INTEGRATION DESKTOP
-Version: $Version
-Target platform: Windows x64
-Configuration: Release
-
-Локальное хранилище SQLite включено. Каталог данных по умолчанию: data рядом с EXE.
-Промышленная интеграция с Медиалог SQL, N3.Health, ФРМО/ФРМР и CryptoPro ещё находится в разработке.
-"@
+$BuildInfoLines = @(
+    "MEDIALOG N3 INTEGRATION DESKTOP"
+    "Version: $Version"
+    "Target platform: Windows x64"
+    "Configuration: Release"
+    ""
+    "Локальное хранилище SQLite включено. Каталог данных по умолчанию: data рядом с EXE."
+    "Промышленная интеграция с Медиалог SQL, N3.Health, ФРМО/ФРМР и CryptoPro ещё находится в разработке."
+)
+$BuildInfo = $BuildInfoLines -join [Environment]::NewLine
 
 $BuildInfoPath = Join-Path $ReleasePath "BUILD_INFO.txt"
 Set-Content -LiteralPath $BuildInfoPath -Value $BuildInfo -Encoding UTF8
