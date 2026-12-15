@@ -95,10 +95,16 @@ Write-Host "[4/4] Копирование файлов приложения..." -
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 
 if (Test-Path -LiteralPath $ReleasePath) {
-    Remove-Item -LiteralPath $ReleasePath -Recurse -Force
+    # Не удаляем локальную базу данных пользователя при повторной сборке
+    # в тот же каталог версии/даты.
+    Get-ChildItem -LiteralPath $ReleasePath -Force |
+        Where-Object { $_.Name -ne "data" } |
+        Remove-Item -Recurse -Force
+}
+else {
+    New-Item -ItemType Directory -Path $ReleasePath -Force | Out-Null
 }
 
-New-Item -ItemType Directory -Path $ReleasePath -Force | Out-Null
 Copy-Item -Path (Join-Path $BuildPath "*") -Destination $ReleasePath -Recurse -Force
 
 if (-not (Test-Path -LiteralPath $ExecutablePath -PathType Leaf)) {
@@ -112,8 +118,8 @@ Build date: $Date
 Target platform: Windows x64
 Configuration: Release
 
-Этот пакет является визуальным прототипом. В нём нет промышленной интеграции с Медиалог SQL,
-N3.Health, ФРМО/ФРМР, CryptoPro и реальными источниками медицинских данных.
+Локальное хранилище SQLite включено. Каталог данных по умолчанию: data рядом с EXE.
+Промышленная интеграция с Медиалог SQL, N3.Health, ФРМО/ФРМР и CryptoPro ещё находится в разработке.
 "@
 
 $BuildInfoPath = Join-Path $ReleasePath "BUILD_INFO.txt"
