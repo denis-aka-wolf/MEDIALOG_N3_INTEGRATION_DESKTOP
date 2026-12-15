@@ -213,6 +213,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
 
   Future<void> _showDoctor(DoctorRecord doctor) async {
     final certificates = await _repository.getCertificates(doctor.id);
+    final doctorCrtMatches = await _repository.findCryptoProMatches(doctor.crtId);
     final matchesByCertificateId = <int, List<CryptoProCertificateMatch>>{};
     for (final certificate in certificates) {
       matchesByCertificateId[certificate.id] =
@@ -239,6 +240,21 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
               _DoctorDetailLine(label: 'Специальность', value: doctor.specialisation),
               _DoctorDetailLine(label: 'Дата рождения', value: doctor.birthDate),
               _DoctorDetailLine(label: 'CRT_ID', value: doctor.crtId),
+              const SizedBox(height: 8),
+              const Text('СВЕРКА CRT_ID С ХРАНИЛИЩЕМ CRYPTOPRO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF718096))),
+              const SizedBox(height: 5),
+              if (doctorCrtMatches.isEmpty)
+                const Text('Точного совпадения CRT_ID с серийным номером или SHA-1 thumbprint не найдено.',
+                  style: TextStyle(fontSize: 10, color: Color(0xFFB54708)))
+              else
+                for (final match in doctorCrtMatches)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(
+                      'Совпадение по ${match.matchType == "serialNumber" ? "серийному номеру" : "SHA-1 thumbprint"}: ${match.subject ?? match.thumbprint}',
+                      style: const TextStyle(fontSize: 10, color: Color(0xFF23845B)),
+                    ),
+                  ),
               _DoctorDetailLine(label: 'Криптопровайдер', value: doctor.crtProviderCode),
               _DoctorDetailLine(label: 'Алгоритм', value: doctor.crtAlgorithmId),
               _DoctorDetailLine(label: 'Хранилище', value: doctor.crtStorageCode),
