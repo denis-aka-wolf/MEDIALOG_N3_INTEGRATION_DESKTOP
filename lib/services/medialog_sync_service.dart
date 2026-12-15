@@ -46,6 +46,20 @@ class MedialogSyncService {
     );
   }
 
+  Future<SigningServiceCheckResult> testSigningCertificate(String signerThumbprint) async {
+    final serverAddress = await _storage.getPreference('signing_service_url');
+    final clientThumbprint = await _storage.getPreference('signing_client_thumbprint');
+    if (serverAddress == null || serverAddress.trim().isEmpty ||
+        clientThumbprint == null || clientThumbprint.trim().isEmpty) {
+      throw StateError('Сначала настройте адрес Signing Service и клиентский mTLS-сертификат.');
+    }
+    return _client.testSigningCertificate(
+      serverAddress: serverAddress,
+      clientCertificateThumbprint: clientThumbprint,
+      signerCertificateThumbprint: signerThumbprint,
+    );
+  }
+
   Map<String, Object?> _asRow(Object? value) {
     if (value is! Map) {
       throw const FormatException('Строка снимка Медиалога имеет неверный формат.');
