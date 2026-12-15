@@ -223,8 +223,8 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        bool testing = false;
-        String? testMessage;
+        final testingThumbprints = <String>{};
+        final testMessages = <String, String>{};
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
         title: Text(_displayName(doctor).isEmpty ? 'Врач #${doctor.id}' : _displayName(doctor)),
@@ -320,35 +320,38 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
                                   style: const TextStyle(fontSize: 9, color: Color(0xFF8794A3))),
                                 const SizedBox(height: 7),
                                 OutlinedButton.icon(
-                                  onPressed: testing ? null : () async {
-                                    setDialogState(() { testing = true; testMessage = null; });
+                                  onPressed: testingThumbprints.contains(match.thumbprint) ? null : () async {
+                                    setDialogState(() {
+                                      testingThumbprints.add(match.thumbprint);
+                                      testMessages.remove(match.thumbprint);
+                                    });
                                     try {
                                       final result = await MedialogSyncService()
                                           .testSigningCertificate(match.thumbprint);
                                       final success = result.isSuccess &&
                                           result.responseJson?['success'] == true;
                                       setDialogState(() {
-                                        testMessage = success
+                                        testMessages[match.thumbprint] = success
                                           ? 'Signing-test пройден: сервер подписал тестовый файл и проверил подпись.'
                                           : 'Signing-test не пройден. HTTP ${result.statusCode}: ${result.responseText}';
                                       });
                                     } catch (error) {
-                                      setDialogState(() => testMessage = error.toString());
+                                      setDialogState(() => testMessages[match.thumbprint] = error.toString());
                                     } finally {
-                                      setDialogState(() => testing = false);
+                                      setDialogState(() => testingThumbprints.remove(match.thumbprint));
                                     }
                                   },
-                                  icon: testing
+                                  icon: testingThumbprints.contains(match.thumbprint)
                                     ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                                     : const Icon(Icons.key_outlined, size: 14),
-                                  label: Text(testing ? 'Проверка ключа...' : 'Проверить доступ к ключу'),
+                                  label: Text(testingThumbprints.contains(match.thumbprint) ? 'Проверка ключа...' : 'Проверить доступ к ключу'),
                                 ),
-                                if (testMessage != null)
+                                if (testMessages.containsKey(match.thumbprint))
                                   Padding(
                                     padding: const EdgeInsets.only(top: 5),
-                                    child: Text(testMessage!,
+                                    child: Text(testMessages[match.thumbprint]!,
                                       style: TextStyle(fontSize: 10,
-                                        color: testMessage!.startsWith('Signing-test пройден')
+                                        color: testMessages[match.thumbprint]!.startsWith('Signing-test пройден')
                                           ? const Color(0xFF23845B)
                                           : const Color(0xFFB42318))),
                                   ),
@@ -360,7 +363,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
             ],
           )),
         ),
-        actions: [TextButton(onPressed: testing ? null : () => Navigator.pop(context), child: const Text('Закрыть'))],
+        actions: [TextButton(onPressed: testingThumbprints.isNotEmpty ? null : () => Navigator.pop(context), child: const Text('Закрыть'))],
       ),
         );
       },
