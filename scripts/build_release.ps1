@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$Version,
     [string]$Date = (Get-Date -Format "yyyy-MM-dd"),
@@ -21,19 +21,35 @@ if (-not (Test-Path -LiteralPath $PubspecPath)) {
     Stop-Build "Файл pubspec.yaml не найден. Запустите сценарий из каталога проекта Flutter."
 }
 
-if ([string]::IsNullOrWhiteSpace($Version)) {
-    $Pubspec = Get-Content -LiteralPath $PubspecPath -Raw
-    $VersionMatch = [regex]::Match($Pubspec, '(?m)^version:\s*["'']?([^''"#\r\n]+)')
-    if (-not $VersionMatch.Success) {
-        Stop-Build "Не удалось прочитать версию из pubspec.yaml. Укажите её явно параметром -Version."
-    }
-    $Version = $VersionMatch.Groups[1].Value.Trim()
+$Pubspec = Get-Content -LiteralPath $PubspecPath -Raw
+$PubspecVersionMatch = [regex]::Match(
+    $Pubspec,
+    '(?m)^version:\s*[''"]?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?[''"]?\s*$'
+)
+if (-not $PubspecVersionMatch.Success) {
+    Stop-Build "Версия в pubspec.yaml должна иметь формат MAJOR.MINOR.PATCH или MAJOR.MINOR.PATCH+BUILD."
 }
 
-$SafeVersion = $Version -replace '[^A-Za-z0-9._-]', '_'
-$SafeDate = $Date -replace '[^A-Za-z0-9._-]', '_'
+$CurrentMajor = [int]$PubspecVersionMatch.Groups[1].Value
+$CurrentMinor = [int]$PubspecVersionMatch.Groups[2].Value
+$CurrentPatch = [int]$PubspecVersionMatch.Groups[3].Value
+$CurrentBuild = $null
+if ($PubspecVersionMatch.Groups[4].Success) {
+    $CurrentBuild = [int]$PubspecVersionMatch.Groups[4].Value
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = "$CurrentMajor.$CurrentMinor.$CurrentPatch"
+}
+else {
+    $Version = $Version.Trim()
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+        Stop-Build "Параметр -Version должен иметь формат MAJOR.MINOR.PATCH, например 0.1.13."
+    }
+}
+
 $OutputRoot = Join-Path $ProjectRoot "out"
-$ReleaseName = "${SafeVersion}_${SafeDate}"
+$ReleaseName = "medialog_n3_integration_v$Version"
 $ReleasePath = Join-Path $OutputRoot $ReleaseName
 $BuildPath = Join-Path $ProjectRoot "build\windows\x64\runner\Release"
 $ExecutableName = "medialog_n3_integration_desktop.exe"
@@ -41,13 +57,32 @@ $ExecutablePath = Join-Path $ReleasePath $ExecutableName
 
 Write-Host ""
 Write-Host "MEDIALOG N3 DESKTOP - СБОРКА ДЛЯ WINDOWS" -ForegroundColor Cyan
-Write-Host "Версия  : $Version"
-Write-Host "Дата    : $Date"
-Write-Host "Каталог : $ReleasePath"
+Write-Host "Версия релиза : $Version"
+Write-Host "Каталог       : $ReleasePath"
 Write-Host ""
 
 if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
     Stop-Build "Flutter не найден в PATH. Установите Flutter и перезапустите PowerShell."
+}
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Stop-Build "Git не найден в PATH. Он необходим для фиксации следующей версии."
+}
+
+$GitRoot = git rev-parse --show-toplevel 2>$null
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($GitRoot)) {
+    Stop-Build "Каталог проекта не является Git-репозиторием."
+}
+git diff --cached --quiet
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "В Git уже есть staged-изменения. Сначала закоммитьте их или уберите из индекса, чтобы сценарий не включил их в коммит версии."
+}
+$Branch = git branch --show-current
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Branch)) {
+    Stop-Build "Не удалось определить текущую Git-ветку."
+}
+git remote get-url origin *> $null
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "Не настроен Git remote origin. Невозможно отправить новую версию в репозиторий."
 }
 
 $WindowsPath = Join-Path $ProjectRoot "windows"
@@ -95,8 +130,7 @@ Write-Host "[4/4] Копирование файлов приложения..." -
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 
 if (Test-Path -LiteralPath $ReleasePath) {
-    # Не удаляем локальную базу данных пользователя при повторной сборке
-    # в тот же каталог версии/даты.
+    # Сохраняем локальную базу данных при повторной сборке в тот же каталог версии.
     Get-ChildItem -LiteralPath $ReleasePath -Force |
         Where-Object { $_.Name -ne "data" } |
         Remove-Item -Recurse -Force
@@ -114,7 +148,6 @@ if (-not (Test-Path -LiteralPath $ExecutablePath -PathType Leaf)) {
 $BuildInfo = @"
 MEDIALOG N3 INTEGRATION DESKTOP
 Version: $Version
-Build date: $Date
 Target platform: Windows x64
 Configuration: Release
 
@@ -125,7 +158,46 @@ Configuration: Release
 $BuildInfoPath = Join-Path $ReleasePath "BUILD_INFO.txt"
 Set-Content -LiteralPath $BuildInfoPath -Value $BuildInfo -Encoding UTF8
 
+# Следующую patch-версию записываем только после полной сборки и копирования артефакта.
+$NextPatch = $CurrentPatch + 1
+$NextVersion = "$CurrentMajor.$CurrentMinor.$NextPatch"
+if ($null -ne $CurrentBuild) {
+    $NextBuild = $CurrentBuild + 1
+    $NextVersionInPubspec = "$NextVersion+$NextBuild"
+}
+else {
+    $NextVersionInPubspec = $NextVersion
+}
+
+$UpdatedPubspec = [regex]::Replace(
+    $Pubspec,
+    '(?m)^(version:\s*)[''"]?\d+\.\d+\.\d+(?:\+\d+)?[''"]?\s*$',
+    "\${1}$NextVersionInPubspec",
+    1
+)
+if ($UpdatedPubspec -eq $Pubspec) {
+    Stop-Build "Не удалось обновить version в pubspec.yaml. Релиз собран, но версия не зафиксирована."
+}
+Set-Content -LiteralPath $PubspecPath -Value $UpdatedPubspec -Encoding UTF8
+
+git add -- pubspec.yaml
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "Не удалось добавить pubspec.yaml в Git. Релиз собран; версия обновлена локально."
+}
+
+git commit -m "chore(release): bump version to $NextVersionInPubspec"
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "Не удалось создать коммит новой версии. Релиз собран; проверьте Git и pubspec.yaml."
+}
+
+git push origin $Branch
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "Коммит $NextVersionInPubspec создан локально, но отправить его в origin/$Branch не удалось."
+}
+
 Write-Host ""
 Write-Host "Сборка успешно завершена." -ForegroundColor Green
-Write-Host "Каталог: $ReleasePath" -ForegroundColor Green
+Write-Host "Каталог релиза : $ReleasePath" -ForegroundColor Green
 Write-Host "Исполняемый файл: $ExecutablePath" -ForegroundColor Green
+Write-Host "Следующая версия: $NextVersionInPubspec" -ForegroundColor Green
+Write-Host "Коммит отправлен в origin/$Branch." -ForegroundColor Green
