@@ -19,7 +19,7 @@ MEDIALOG_N3/
 
 ## Состав базы
 
-- `doctors`: локальная проекция записей `MEDECINS`.
+- `doctors`: локальная проекция записей `MEDECINS`; поля `snils_encrypted` и `sys_snils_encrypted` зарезервированы под зашифрованные значения. До подключения синхронизации необходимо реализовать шифрование через системное защищённое хранилище Windows, не записывать туда открытый СНИЛС.
 - `doctor_certificates`: локальная проекция `CRYPTO_DATA`, включая системные поля KRN.
 - `crypto_certificates`: сведения о сертификатах, обнаруженных CryptoPro/Windows Certificate Store.
 - `sync_state` и `sync_history`: состояние и история синхронизации.
