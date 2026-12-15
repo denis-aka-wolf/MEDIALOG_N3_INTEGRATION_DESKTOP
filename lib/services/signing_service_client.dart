@@ -95,6 +95,26 @@ class SigningServiceClient {
     return _checkResult(response);
   }
 
+  Future<SigningServiceCheckResult> testSigningCertificate({
+    required String serverAddress,
+    required String clientCertificateThumbprint,
+    required String signerCertificateThumbprint,
+  }) async {
+    final normalizedSignerThumbprint =
+        signerCertificateThumbprint.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
+    if (normalizedSignerThumbprint.length != 40) {
+      throw const FormatException('Для signing-test требуется SHA-1 thumbprint сертификата.');
+    }
+    final response = await NativeMtlsClient.request(
+      method: 'POST',
+      url: _endpoint(serverAddress,
+        '/api/v1/admin/diagnostics/signing-test/$normalizedSignerThumbprint').toString(),
+      thumbprint: clientCertificateThumbprint.replaceAll(' ', ''),
+      headers: const {'Accept': 'application/json'},
+    );
+    return _checkResult(response);
+  }
+
   Future<List<Map<String, dynamic>>> fetchCryptoProCertificates({
     required String serverAddress,
     required String clientCertificateThumbprint,
