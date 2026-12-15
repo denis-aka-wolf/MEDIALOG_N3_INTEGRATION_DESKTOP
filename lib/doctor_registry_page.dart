@@ -344,7 +344,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
             ],
           )),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть'))],
+        actions: [TextButton(onPressed: testing ? null : () => Navigator.pop(context), child: const Text('Закрыть'))],
       ),
         );
       },
