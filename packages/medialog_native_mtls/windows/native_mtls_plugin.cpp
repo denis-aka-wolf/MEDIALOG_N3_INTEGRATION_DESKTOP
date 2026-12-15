@@ -126,7 +126,8 @@ Encodable DoRequest(const Map& args) {
   parts.dwUrlPathLength=static_cast<DWORD>(-1); parts.dwExtraInfoLength=static_cast<DWORD>(-1);
   if(!WinHttpCrackUrl(url.c_str(),0,0,&parts) ||
      parts.nScheme!=INTERNET_SCHEME_HTTPS ||
-     parts.dwUserNameLength != 0 || parts.dwPasswordLength != 0)
+     parts.dwUserNameLength != 0 || parts.dwPasswordLength != 0 ||
+     url.find(L'#') != std::wstring::npos)
     return Encodable(Map{{Encodable("error"),Encodable("Only HTTPS URLs without embedded credentials are accepted")}});
   std::wstring host(parts.lpszHostName,parts.dwHostNameLength);
   std::wstring path(parts.lpszUrlPath,parts.dwUrlPathLength);
@@ -146,7 +147,7 @@ Encodable DoRequest(const Map& args) {
     return Encodable(Map{{Encodable("error"),Encodable("Selected certificate is missing, has no usable private key, or lacks clientAuth EKU")}});
   }
   Handles h;
-  h.session=WinHttpOpen(L"Medialog Signing Client/1.0",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
+  h.session=WinHttpOpen(L"MEDIALOG N3 Desktop/1.0",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
   if(!h.session){CertFreeCertificateContext(cert);CertCloseStore(store,0);return Encodable(Map{{Encodable("error"),Encodable("WinHttpOpen failed")}});}
   WinHttpSetTimeouts(h.session,12000,12000,12000,35000);
   h.connection=WinHttpConnect(h.session,host.c_str(),parts.nPort,0);
@@ -154,6 +155,12 @@ Encodable DoRequest(const Map& args) {
   if(!h.request){CertFreeCertificateContext(cert);CertCloseStore(store,0);return Encodable(Map{{Encodable("error"),Encodable("Cannot create HTTPS request")}});}
   if(!WinHttpSetOption(h.request,WINHTTP_OPTION_CLIENT_CERT_CONTEXT,(LPVOID)cert,sizeof(CERT_CONTEXT))){
     CertFreeCertificateContext(cert);CertCloseStore(store,0);return Encodable(Map{{Encodable("error"),Encodable("Cannot attach Windows client certificate")}});
+  }
+  DWORD disabledFeatures = WINHTTP_DISABLE_REDIRECTS;
+  if (!WinHttpSetOption(h.request, WINHTTP_OPTION_DISABLE_FEATURE,
+                        &disabledFeatures, sizeof(disabledFeatures))) {
+    CertFreeCertificateContext(cert);CertCloseStore(store,0);
+    return Encodable(Map{{Encodable("error"),Encodable("Cannot disable cross-origin HTTP redirects")}});
   }
   std::wstring headers;
   const auto* header_value=Get(args,"headers");
@@ -195,7 +202,10 @@ Encodable DoRequest(const Map& args) {
       WINHTTP_HEADER_NAME_BY_INDEX,&status,&status_size,WINHTTP_NO_HEADER_INDEX)!=FALSE;
   std::vector<uint8_t> response;
   if(ok){
-    for(;;){DWORD available=0;if(!WinHttpQueryDataAvailable(h.request,&available)||available==0)break;
+    for(;;){
+      DWORD available=0;
+      if(!WinHttpQueryDataAvailable(h.request,&available)){ok=false;break;}
+      if(available==0)break;
       size_t old=response.size();
       if (old + static_cast<size_t>(available) > kMaxResponseBytes) { ok=false; break; }
       response.resize(old+available);DWORD read=0;
