@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class LocalStorageService {
   LocalStorageService._();
@@ -12,6 +12,7 @@ class LocalStorageService {
   String? _directoryPath;
   String? _configurationPath;
   bool _initialized = false;
+  bool usedFallbackDirectory = false;
 
   String? get directoryPath => _directoryPath;
   String? get databasePath => _directoryPath == null ? null : p.join(_directoryPath!, _databaseName);
@@ -39,9 +40,17 @@ class LocalStorageService {
         if (decoded is Map<String, dynamic>) configuredDirectory = decoded['dataDirectory'] as String?;
       } catch (_) {}
     }
-    _directoryPath = configuredDirectory?.trim().isNotEmpty == true
-        ? configuredDirectory : p.join(executableDirectory, 'data');
-    await _openAt(_directoryPath!);
+    final preferredDirectory = configuredDirectory?.trim().isNotEmpty == true
+        ? configuredDirectory! : p.join(executableDirectory, 'data');
+    try {
+      await _openAt(preferredDirectory);
+    } catch (_) {
+      // Каталог рядом с EXE может быть недоступен для записи (например, Program Files).
+      final fallbackDirectory = p.join(configDirectory.path, 'data');
+      await _openAt(fallbackDirectory);
+      usedFallbackDirectory = true;
+      await _saveConfiguration(fallbackDirectory);
+    }
     _initialized = true;
   }
 
