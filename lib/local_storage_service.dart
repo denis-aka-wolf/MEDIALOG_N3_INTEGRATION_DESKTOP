@@ -7,7 +7,7 @@ class LocalStorageService {
   LocalStorageService._();
   static final LocalStorageService instance = LocalStorageService._();
   static const _databaseName = 'medialog_n3.sqlite';
-  static const _schemaVersion = 1;
+  static const _schemaVersion = 2;
   Database? _database;
   String? _directoryPath;
   String? _configurationPath;
@@ -110,7 +110,17 @@ class LocalStorageService {
   }
 
   Future<void> _upgradeSchema(Database db, int oldVersion, int newVersion) async {
-    // Каждое последующее изменение структуры добавляется отдельной миграцией.
+    if (oldVersion < 2) {
+      final columns = await db.rawQuery('PRAGMA table_info(doctors)');
+      final names = columns.map((row) => row['name']).toSet();
+      if (names.contains('snils')) {
+        await db.execute('ALTER TABLE doctors RENAME COLUMN snils TO snils_encrypted');
+      }
+      if (names.contains('sys_snils')) {
+        await db.execute('ALTER TABLE doctors RENAME COLUMN sys_snils TO sys_snils_encrypted');
+      }
+    }
+    // Последующие изменения структуры добавляются отдельными миграциями.
   }
 
   Future<void> changeDirectory(String newDirectoryPath) async {
