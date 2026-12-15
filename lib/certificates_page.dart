@@ -412,7 +412,7 @@ extension on _CertificateState {
 }
 
 class _Certificate {
-  _Certificate(this.id, this.owner, this.position, this.type, this.issuer, this.serial, this.thumbprint, this.container, this.from, this.to, this.registered, {this.revoked = false});
+  _Certificate(this.id, this.owner, this.position, this.type, this.issuer, this.serial, this.thumbprint, this.container, this.from, this.to, this.registered, {required this.revoked});
   final String id, owner, position, type, issuer, serial, thumbprint, container;
   final DateTime from, to;
   final bool registered;
