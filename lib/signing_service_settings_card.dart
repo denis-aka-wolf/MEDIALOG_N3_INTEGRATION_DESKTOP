@@ -120,14 +120,20 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
         clientCertificateThumbprint: _selectedThumbprint ?? '',
       );
       if (!mounted) return;
-      final server = result.responseJson?['server']?.toString() ?? '';
-      final database = result.responseJson?['database']?.toString() ?? '';
-      final schema = result.responseJson?['schema']?.toString() ?? '';
+      final status = result.responseJson;
+      final server = status?['server']?.toString() ?? '';
+      final port = status?['port']?.toString() ?? '';
+      final database = status?['database']?.toString() ?? '';
+      final schema = status?['schema']?.toString() ?? '';
+      final authMode = status?['authenticationMode']?.toString() ?? '';
+      final tcpReachable = status?['tcpReachable'] == true;
+      final sqlConnected = result.isSuccess && status?['connected'] == true;
+      final diagnostic = status?['diagnostic']?.toString() ?? result.responseText;
       setState(() {
-        _databaseConnected = result.isSuccess;
-        _message = result.isSuccess
-          ? 'SQL Медиалога доступен: $server / $database ($schema).'
-          : 'SQL Медиалога недоступен. HTTP ${result.statusCode}. Проверьте конфигурацию адаптера на сервере.';
+        _databaseConnected = sqlConnected;
+        _message = sqlConnected
+          ? 'SQL Медиалога доступен: $server:$port / $database ($schema), $authMode. TCP и проверка структуры таблиц пройдены.'
+          : 'БД Медиалога недоступна. TCP: ${tcpReachable ? "доступен" : "недоступен"}; $server:$port / $database; $authMode. $diagnostic';
       });
     } catch (error) {
       if (mounted) {
