@@ -113,7 +113,13 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
 
   @override
   Widget build(BuildContext context) {
-    final selected = _certificates.where((item) => item.thumbprint == _selectedThumbprint).firstOrNull;
+    NativeClientCertificate? selected;
+    for (final certificate in _certificates) {
+      if (certificate.thumbprint == _selectedThumbprint) {
+        selected = certificate;
+        break;
+      }
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
