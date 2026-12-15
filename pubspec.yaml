@@ -1,5 +1,5 @@
 name: medialog_n3_integration_desktop
-description: UI prototype for Medialog 7 to N3.Health СЭМД workflow.
+description: Desktop integration client for Medialog 7, CryptoPro and N3.Health.
 publish_to: 'none'
 version: 0.1.0+1
 
