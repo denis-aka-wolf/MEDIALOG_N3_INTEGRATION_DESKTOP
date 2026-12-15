@@ -307,6 +307,8 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
                                 ),
                                 Text(match.subject ?? 'Владелец сертификата не указан',
                                   style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+                                Text('Срок CryptoPro: ${match.validFrom ?? 'не указано'} — ${match.validTo ?? 'не указано'}',
+                                  style: const TextStyle(fontSize: 9, color: Color(0xFF8794A3))),
                                 Text(
                                   !match.hasPrivateKey
                                     ? 'Закрытый ключ недоступен'
