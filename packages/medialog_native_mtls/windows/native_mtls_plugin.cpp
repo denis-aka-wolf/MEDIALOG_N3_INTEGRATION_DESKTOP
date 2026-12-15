@@ -162,8 +162,8 @@ Encodable DoRequest(const Map& args) {
       if(std::holds_alternative<std::string>(pair.first) && std::holds_alternative<std::string>(pair.second)){
         const auto& header_name = std::get<std::string>(pair.first);
         const auto& header_content = std::get<std::string>(pair.second);
-        if (header_name.find_first_of("\\r\\n:") != std::string::npos ||
-            header_content.find_first_of("\\r\\n") != std::string::npos) {
+        if (header_name.find_first_of("\r\n:") != std::string::npos ||
+            header_content.find_first_of("\r\n") != std::string::npos) {
           CertFreeCertificateContext(cert); CertCloseStore(store,0);
           return Encodable(Map{{Encodable("error"),Encodable("Invalid HTTP header name or value")}});
         }
