@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'certificates_page.dart';
 import 'doctor_registry_page.dart';
 import 'local_storage_service.dart';
@@ -801,7 +802,14 @@ class _AppShellState extends State<AppShell> {
         return Scaffold(
           appBar: compact
               ? AppBar(
-                  title: const Text('MEDIALOG N3'),
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SvgPicture.asset('assets/images/medialog_n3_icon.svg', width: 30, height: 30),
+                      const SizedBox(width: 10),
+                      const Text('MEDIALOG N3'),
+                    ],
+                  ),
                   leading: Builder(
                     builder: (context) => IconButton(
                       icon: const Icon(Icons.menu),
@@ -870,11 +878,15 @@ class _Sidebar extends StatelessWidget {
                   Container(
                     width: 42,
                     height: 42,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2878B8),
+                      color: const Color(0xFFEAF5FB),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.monitor_heart_outlined, color: Colors.white, size: 25),
+                    child: SvgPicture.asset(
+                      'assets/images/medialog_n3_icon.svg',
+                      fit: BoxFit.contain,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
