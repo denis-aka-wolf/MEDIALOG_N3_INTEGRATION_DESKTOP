@@ -63,6 +63,7 @@ class LocalStorageService {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
         await db.execute('PRAGMA journal_mode = WAL');
+        await db.execute('PRAGMA synchronous = FULL');
         await db.execute('PRAGMA busy_timeout = 5000');
       },
       onCreate: _createSchema,
@@ -74,7 +75,7 @@ class LocalStorageService {
   Future<void> _createSchema(Database db, int version) async {
     await db.execute('''CREATE TABLE doctors (
       medecins_id INTEGER PRIMARY KEY, surname_io TEXT, nom TEXT, prenom TEXT,
-      specialisation TEXT, date_rogdeniq TEXT, snils TEXT, sys_snils TEXT,
+      specialisation TEXT, date_rogdeniq TEXT, snils_encrypted TEXT, sys_snils_encrypted TEXT,
       crt_id TEXT, crt_provider_code TEXT, crt_alg_id TEXT, crt_storage_code TEXT,
       source_updated_at TEXT, synced_at TEXT NOT NULL)''');
     await db.execute('''CREATE TABLE doctor_certificates (
@@ -136,6 +137,11 @@ class LocalStorageService {
       await _saveConfiguration(targetDirectory.path);
       _directoryPath = targetDirectory.path;
     } catch (_) {
+      final failedDatabase = _database;
+      if (failedDatabase != null && failedDatabase.isOpen) {
+        await failedDatabase.close();
+      }
+      _database = null;
       if (await currentFile.exists()) await _openAt(p.dirname(currentPath));
       rethrow;
     }
