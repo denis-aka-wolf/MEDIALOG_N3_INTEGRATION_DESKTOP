@@ -127,7 +127,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
           const Row(children: [
             Icon(Icons.security_outlined, color: Color(0xFF2878B8)),
             SizedBox(width: 10),
-            Expanded(child: Text('Подключение к серверу CryptoPro (mTLS)',
+            Expanded(child: Text('Подключение к серверу подписания (mTLS)',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 7),
