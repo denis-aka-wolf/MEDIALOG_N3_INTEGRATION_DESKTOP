@@ -7,7 +7,7 @@ class LocalStorageService {
   LocalStorageService._();
   static final LocalStorageService instance = LocalStorageService._();
   static const _databaseName = 'medialog_n3.sqlite';
-  static const _schemaVersion = 2;
+  static const _schemaVersion = 3;
   Database? _database;
   String? _directoryPath;
   String? _configurationPath;
@@ -77,13 +77,13 @@ class LocalStorageService {
       medecins_id INTEGER PRIMARY KEY, surname_io TEXT, nom TEXT, prenom TEXT,
       specialisation TEXT, date_rogdeniq TEXT, snils_encrypted TEXT, sys_snils_encrypted TEXT,
       crt_id TEXT, crt_provider_code TEXT, crt_alg_id TEXT, crt_storage_code TEXT,
-      source_updated_at TEXT, synced_at TEXT NOT NULL)''');
+      source_updated_at TEXT, synced_at TEXT NOT NULL, source_present INTEGER NOT NULL DEFAULT 1)''');
     await db.execute('''CREATE TABLE doctor_certificates (
       crypto_data_id INTEGER PRIMARY KEY, certificate TEXT, owner TEXT, date_to TEXT,
       date_from TEXT, krn_create_date TEXT, krn_create_user_id INTEGER,
       krn_modify_date TEXT, krn_modify_user_id INTEGER, krn_create_database_id INTEGER,
       krn_modify_database_id INTEGER, krn_guid TEXT, doctor_id INTEGER NOT NULL,
-      active INTEGER NOT NULL DEFAULT 0, fio TEXT, synced_at TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 0, fio TEXT, synced_at TEXT NOT NULL, source_present INTEGER NOT NULL DEFAULT 1,
       FOREIGN KEY (doctor_id) REFERENCES doctors(medecins_id) ON DELETE CASCADE)''');
     await db.execute('CREATE INDEX idx_doctor_certificates_doctor ON doctor_certificates(doctor_id)');
     await db.execute('CREATE INDEX idx_doctor_certificates_certificate ON doctor_certificates(certificate)');
@@ -118,6 +118,16 @@ class LocalStorageService {
       }
       if (names.contains('sys_snils')) {
         await db.execute('ALTER TABLE doctors RENAME COLUMN sys_snils TO sys_snils_encrypted');
+      }
+    }
+    if (oldVersion < 3) {
+      final doctorColumns = await db.rawQuery('PRAGMA table_info(doctors)');
+      if (!doctorColumns.any((row) => row['name'] == 'source_present')) {
+        await db.execute('ALTER TABLE doctors ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
+      }
+      final certificateColumns = await db.rawQuery('PRAGMA table_info(doctor_certificates)');
+      if (!certificateColumns.any((row) => row['name'] == 'source_present')) {
+        await db.execute('ALTER TABLE doctor_certificates ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
       }
     }
     // Последующие изменения структуры добавляются отдельными миграциями.
