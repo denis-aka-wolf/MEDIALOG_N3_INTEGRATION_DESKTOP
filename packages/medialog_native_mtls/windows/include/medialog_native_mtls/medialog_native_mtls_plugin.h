@@ -1,7 +1,6 @@
 #ifndef MEDIALOG_NATIVE_MTLS_PLUGIN_PUBLIC_H_
 #define MEDIALOG_NATIVE_MTLS_PLUGIN_PUBLIC_H_
 
-#include <flutter/plugin.h>
 #include <flutter/method_channel.h>
 #include <flutter/plugin_registrar_windows.h>
 #include <flutter/standard_method_codec.h>
