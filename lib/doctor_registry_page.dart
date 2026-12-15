@@ -93,7 +93,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
             childAspectRatio: columns == 2 ? 2.8 : 3.2,
             children: [
               _RegistryMetric(label: 'Врачей в локальном реестре', value: '$_total', icon: Icons.medical_services_outlined),
-              _RegistryMetric(label: 'Активных назначений', value: '$activeCertificates', icon: Icons.verified_outlined),
+              _RegistryMetric(label: 'Активных назначений на странице', value: '$activeCertificates', icon: Icons.verified_outlined),
               _RegistryMetric(label: 'Без активного сертификата на странице', value: '$withoutCertificates', icon: Icons.warning_amber_outlined),
             ],
           );
