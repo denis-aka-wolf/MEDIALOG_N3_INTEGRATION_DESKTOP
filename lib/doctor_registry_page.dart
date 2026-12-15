@@ -1,0 +1,291 @@
+import 'package:material_ui/material_ui.dart';
+import 'data/doctor_repository.dart';
+import 'local_storage_service.dart';
+
+class DoctorRegistryPage extends StatefulWidget {
+  const DoctorRegistryPage({super.key});
+
+  @override
+  State<DoctorRegistryPage> createState() => _DoctorRegistryPageState();
+}
+
+class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
+  late final DoctorRepository _repository;
+  final TextEditingController _searchController = TextEditingController();
+  List<DoctorRecord> _doctors = const [];
+  bool _loading = true;
+  String? _error;
+  int _total = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = DoctorRepository(LocalStorageService.instance.database);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final results = await Future.wait([
+        _repository.searchDoctors(query: _searchController.text, limit: 500),
+        _repository.countDoctors(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _doctors = results[0] as List<DoctorRecord>;
+        _total = results[1] as int;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  String _displayName(DoctorRecord doctor) {
+    final name = doctor.surnameIo?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return [doctor.lastName, doctor.firstName].where((part) => part?.trim().isNotEmpty == true).join(' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeCertificates = _doctors.fold<int>(0, (sum, doctor) => sum + doctor.activeCertificateCount);
+    final withoutCertificates = _doctors.where((doctor) => doctor.activeCertificateCount == 0).length;
+    return _PagePadding(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Expanded(child: _PageHeading(
+            title: 'Врачи и сертификаты',
+            subtitle: 'Локальный реестр MEDECINS и назначений CRYPTO_DATA из Медиалога',
+          )),
+          OutlinedButton.icon(
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh, size: 17),
+            label: const Text('Обновить'),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth < 720 ? 2 : 3;
+          return GridView.count(
+            crossAxisCount: columns,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: columns == 2 ? 2.8 : 3.2,
+            children: [
+              _RegistryMetric(label: 'Врачей в локальном реестре', value: '$_total', icon: Icons.medical_services_outlined),
+              _RegistryMetric(label: 'Активных назначений', value: '$activeCertificates', icon: Icons.verified_outlined),
+              _RegistryMetric(label: 'Без активного сертификата', value: '$withoutCertificates', icon: Icons.warning_amber_outlined),
+            ],
+          );
+        }),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _searchController,
+          onSubmitted: (_) => _load(),
+          decoration: InputDecoration(
+            hintText: 'Поиск по ФИО, специальности или ID врача',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: 'Очистить поиск',
+              onPressed: () { _searchController.clear(); _load(); },
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_error != null)
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              const Icon(Icons.error_outline, color: Color(0xFFB42318)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_error!, style: const TextStyle(color: Color(0xFFB42318), fontSize: 12))),
+            ]),
+          )),
+        if (_loading)
+          const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))
+        else if (_doctors.isEmpty)
+          Card(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 38),
+            child: Column(children: [
+              const Icon(Icons.person_search_outlined, size: 42, color: Color(0xFF91A0AF)),
+              const SizedBox(height: 12),
+              Text(_total == 0 ? 'Локальный реестр пока пуст' : 'По запросу ничего не найдено',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              const SizedBox(height: 6),
+              Text(_total == 0
+                ? 'После настройки подключения и первой синхронизации здесь появятся сотрудники из MEDECINS и их сертификаты из CRYPTO_DATA.'
+                : 'Измените поисковый запрос и попробуйте ещё раз.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, color: Color(0xFF718096))),
+            ]),
+          ))
+        else
+          Card(child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Row(children: [
+                const Expanded(child: Text('РЕЕСТР ВРАЧЕЙ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7, color: Color(0xFF718096)))),
+                Text('Показано: ${_doctors.length}', style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+              ]),
+            ),
+            const Divider(height: 1),
+            for (var i = 0; i < _doctors.length; i++) ...[
+              _DoctorRow(
+                doctor: _doctors[i],
+                name: _displayName(_doctors[i]),
+                onTap: () => _showDoctor(_doctors[i]),
+              ),
+              if (i != _doctors.length - 1) const Divider(height: 1, indent: 16),
+            ],
+          ])),
+        const SizedBox(height: 12),
+        const Text('Источник истины: SQL Server Медиалога. SQLite хранит локальную проекцию и не изменяет данные Медиалога самостоятельно.',
+          style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
+      ]),
+    );
+  }
+
+  Future<void> _showDoctor(DoctorRecord doctor) async {
+    final certificates = await _repository.getCertificates(doctor.id);
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_displayName(doctor).isEmpty ? 'Врач #${doctor.id}' : _displayName(doctor)),
+        content: SizedBox(
+          width: 620,
+          child: SingleChildScrollView(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _DoctorDetailLine(label: 'ID Медиалога', value: '${doctor.id}'),
+              _DoctorDetailLine(label: 'Фамилия', value: doctor.lastName),
+              _DoctorDetailLine(label: 'Имя', value: doctor.firstName),
+              _DoctorDetailLine(label: 'Специальность', value: doctor.specialisation),
+              _DoctorDetailLine(label: 'Дата рождения', value: doctor.birthDate),
+              _DoctorDetailLine(label: 'CRT_ID', value: doctor.crtId),
+              _DoctorDetailLine(label: 'Криптопровайдер', value: doctor.crtProviderCode),
+              _DoctorDetailLine(label: 'Алгоритм', value: doctor.crtAlgorithmId),
+              _DoctorDetailLine(label: 'Хранилище', value: doctor.crtStorageCode),
+              const SizedBox(height: 14),
+              const Text('СЕРТИФИКАТЫ CRYPTO_DATA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF718096))),
+              const SizedBox(height: 8),
+              if (certificates.isEmpty)
+                const Text('Назначенные сертификаты отсутствуют.', style: TextStyle(fontSize: 12, color: Color(0xFF718096)))
+              else
+                for (final certificate in certificates)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: const Color(0xFFF6F8FA), borderRadius: BorderRadius.circular(9)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(certificate.owner ?? certificate.fio ?? 'Сертификат #${certificate.id}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                        _CertificateStatus(active: certificate.active, sourcePresent: certificate.sourcePresent),
+                      ]),
+                      const SizedBox(height: 5),
+                      Text('ID: ${certificate.id} · Сертификат: ${certificate.certificate ?? 'не указан'}',
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+                      Text('Действует: ${certificate.validFrom ?? 'не указано'} — ${certificate.validTo ?? 'не указано'}',
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+                    ]),
+                  ),
+            ],
+          )),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть'))],
+      ),
+    );
+  }
+}
+
+class _DoctorRow extends StatelessWidget {
+  const _DoctorRow({required this.doctor, required this.name, required this.onTap});
+  final DoctorRecord doctor;
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    onTap: onTap,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+    leading: CircleAvatar(
+      backgroundColor: const Color(0xFFEAF2F8),
+      child: Text(name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
+        style: const TextStyle(color: Color(0xFF2878B8), fontWeight: FontWeight.w800)),
+    ),
+    title: Text(name.isEmpty ? 'Врач #${doctor.id}' : name,
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+    subtitle: Text('ID ${doctor.id} · ${doctor.specialisation ?? 'Специальность не указана'}',
+      style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+    trailing: SizedBox(
+      width: 150,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text('${doctor.activeCertificateCount} активных',
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
+            color: doctor.activeCertificateCount > 0 ? const Color(0xFF23845B) : const Color(0xFFB54708))),
+        Text('Всего: ${doctor.certificateCount}',
+          style: const TextStyle(fontSize: 9, color: Color(0xFF8794A3))),
+      ]),
+    ),
+  );
+}
+
+class _RegistryMetric extends StatelessWidget {
+  const _RegistryMetric({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Card(child: Padding(
+    padding: const EdgeInsets.all(13),
+    child: Row(children: [
+      Icon(icon, color: const Color(0xFF2878B8), size: 21),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF718096))),
+      ])),
+    ]),
+  ));
+}
+
+class _DoctorDetailLine extends StatelessWidget {
+  const _DoctorDetailLine({required this.label, this.value});
+  final String label;
+  final String? value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 145, child: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF718096)))),
+      Expanded(child: SelectableText(value?.trim().isNotEmpty == true ? value! : 'не указано',
+        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+    ]),
+  );
+}
+
+class _CertificateStatus extends StatelessWidget {
+  const _CertificateStatus({required this.active, required this.sourcePresent});
+  final bool active;
+  final bool sourcePresent;
+  @override
+  Widget build(BuildContext context) {
+    final label = !sourcePresent ? 'Нет в источнике' : active ? 'Активен' : 'Неактивен';
+    final color = !sourcePresent ? const Color(0xFF8794A3) : active ? const Color(0xFF23845B) : const Color(0xFFB54708);
+    return Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color));
+  }
+}
