@@ -214,6 +214,8 @@ class DoctorRepository {
 
         for (final row in doctors) {
           final id = _requiredInt(row, 'MEDECINS_ID');
+          final encryptedSnils = _encryptedSnilsValue(row, 'SNILS_ENCRYPTED');
+          final encryptedSysSnils = _encryptedSnilsValue(row, 'SYS_SNILS_ENCRYPTED');
           await txn.rawInsert('''
             INSERT INTO doctors (
               medecins_id, surname_io, nom, prenom, specialisation, date_rogdeniq,
@@ -231,7 +233,7 @@ class DoctorRepository {
           ''', [
             id, row['SURNAME_IO'], row['NOM'], row['PRENOM'], row['SPECIALISATION'],
             _dateValue(row['DATA_ROGDENIQ']),
-            row['SNILS_ENCRYPTED'], row['SYS_SNILS_ENCRYPTED'],
+            encryptedSnils, encryptedSysSnils,
             _stringValue(row['CRT_ID']), _stringValue(row['CRT_PROVIDER_CODE']),
             _stringValue(row['CRT_ALG_ID']), _stringValue(row['CRT_STORAGE_CODE']),
             _dateValue(row['SOURCE_UPDATED_AT']), stamp,
@@ -305,6 +307,15 @@ class DoctorRepository {
       }, where: 'id = ?', whereArgs: [syncId]);
       rethrow;
     }
+  }
+
+  static String? _encryptedSnilsValue(Map<String, Object?> row, String key) {
+    final value = _stringValue(row[key]);
+    if (value == null || value.isEmpty) return null;
+    if (!value.startsWith('enc:v1:')) {
+      throw FormatException('$key должен содержать значение, зашифрованное доверенным серверным компонентом. Открытый СНИЛС запрещено сохранять в SQLite.');
+    }
+    return value;
   }
 
   static int _requiredInt(Map<String, Object?> row, String key) {
