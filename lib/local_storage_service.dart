@@ -174,6 +174,12 @@ class LocalStorageService {
     final currentPath = databasePath!;
     final targetPath = p.join(targetDirectory.path, _databaseName);
     if (p.equals(p.normalize(currentPath), p.normalize(targetPath))) return;
+    final targetFile = File(targetPath);
+    if (await targetFile.exists()) {
+      throw StateError(
+        'В выбранном каталоге уже есть база $_databaseName. Выберите пустой каталог, чтобы случайно не переключиться на другие данные.',
+      );
+    }
     final currentFile = File(currentPath);
     final currentDb = _database;
     if (currentDb != null && currentDb.isOpen) {
@@ -181,9 +187,8 @@ class LocalStorageService {
       await currentDb.close();
       _database = null;
     }
-    final targetFile = File(targetPath);
     try {
-      if (!await targetFile.exists() && await currentFile.exists()) {
+      if (await currentFile.exists()) {
         await currentFile.copy(targetPath);
       }
       await _openAt(targetDirectory.path);
