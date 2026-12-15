@@ -407,10 +407,23 @@ class DoctorRepository {
   }
 
   static String _normalizeHex(String value) {
-    var normalized = value.trim().replaceFirst(RegExp(r'^0x', caseSensitive: false), '');
-    if (normalized.isEmpty ||
-        !RegExp(r'^[0-9A-Fa-f\\s:-]+
-
+    var normalized = value.trim().toUpperCase();
+    if (normalized.startsWith('0X')) normalized = normalized.substring(2);
+    normalized = normalized
+        .replaceAll(' ', '')
+        .replaceAll('\t', '')
+        .replaceAll('\r', '')
+        .replaceAll('\n', '')
+        .replaceAll(':', '')
+        .replaceAll('-', '');
+    if (normalized.isEmpty) return '';
+    for (final codeUnit in normalized.codeUnits) {
+      final digit = codeUnit >= 48 && codeUnit <= 57;
+      final letter = codeUnit >= 65 && codeUnit <= 70;
+      if (!digit && !letter) return '';
+    }
+    return normalized;
+  }
   static String? _encryptedSnilsValue(Map<String, Object?> row, String key) {
     final value = _stringValue(row[key]);
     if (value == null || value.isEmpty) return null;
