@@ -229,7 +229,7 @@ class DoctorRepository {
     final now = DateTime.now().toUtc();
     final stamp = now.toIso8601String();
     final syncId = await _database.insert('sync_history', {
-      'source': 'medialog_sql',
+      'source': 'medialog_integration',
       'started_at': stamp,
       'status': 'running',
       'records_read': doctors.length + certificates.length + cryptoCertificates.length,
