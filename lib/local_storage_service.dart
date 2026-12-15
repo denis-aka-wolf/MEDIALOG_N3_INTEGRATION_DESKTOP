@@ -171,9 +171,4 @@ class LocalStorageService {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<int> getDoctorCount() async {
-    final db = _database;
-    if (db == null || !db.isOpen) return 0;
-    return Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) AS count FROM doctors')) ?? 0;
-  }
 }
