@@ -222,6 +222,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
     if (!mounted) return;
     showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) {
         final testingThumbprints = <String>{};
         final testMessages = <String, String>{};
