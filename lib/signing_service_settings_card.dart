@@ -89,6 +89,8 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
   Future<void> _checkConnection() async {
     setState(() { _working = true; _message = null; _connected = null; _databaseConnected = null; });
     try {
+      await _storage.setPreference('signing_service_url', _urlController.text.trim());
+      await _storage.setPreference('signing_client_thumbprint', _selectedThumbprint ?? '');
       final result = await _client.checkAdminAccess(
         serverAddress: _urlController.text,
         clientCertificateThumbprint: _selectedThumbprint ?? '',
@@ -115,6 +117,8 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
   Future<void> _checkMedialogDatabase() async {
     setState(() { _working = true; _message = null; _databaseConnected = null; _connected = null; });
     try {
+      await _storage.setPreference('signing_service_url', _urlController.text.trim());
+      await _storage.setPreference('signing_client_thumbprint', _selectedThumbprint ?? '');
       final result = await _client.checkMedialogDatabase(
         serverAddress: _urlController.text,
         clientCertificateThumbprint: _selectedThumbprint ?? '',
