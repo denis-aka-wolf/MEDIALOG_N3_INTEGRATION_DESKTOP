@@ -139,10 +139,10 @@ class LocalStorageService {
       _database = null;
     }
     final targetFile = File(targetPath);
-    if (!await targetFile.exists() && await currentFile.exists()) {
-      await currentFile.copy(targetPath);
-    }
     try {
+      if (!await targetFile.exists() && await currentFile.exists()) {
+        await currentFile.copy(targetPath);
+      }
       await _openAt(targetDirectory.path);
       await _saveConfiguration(targetDirectory.path);
       _directoryPath = targetDirectory.path;
