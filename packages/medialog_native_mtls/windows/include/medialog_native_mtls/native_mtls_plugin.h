@@ -4,6 +4,7 @@
 #include <flutter/method_channel.h>
 #include <flutter/plugin_registrar_windows.h>
 #include <flutter/standard_method_codec.h>
+#include <flutter_plugin_registrar.h>
 
 #include <memory>
 
@@ -25,6 +26,6 @@ class NativeMtlsPlugin : public flutter::Plugin {
 };
 
 NATIVE_MTLS_PLUGIN_EXPORT void NativeMtlsPluginRegisterWithRegistrar(
-    flutter::PluginRegistrarWindows* registrar);
+    FlutterDesktopPluginRegistrarRef registrar);
 
 #endif  // NATIVE_MTLS_PLUGIN_H_
