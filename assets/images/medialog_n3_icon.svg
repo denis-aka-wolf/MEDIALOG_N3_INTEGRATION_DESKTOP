@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="page" x1="124" y1="64" x2="388" y2="454" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#092B59"/>
+      <stop offset="1" stop-color="#07508A"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="56" y1="320" x2="454" y2="260" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0879C8"/>
+      <stop offset=".52" stop-color="#08B7D1"/>
+      <stop offset="1" stop-color="#27D4E5"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="312" y1="62" x2="388" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#28D5E4"/>
+      <stop offset="1" stop-color="#0B91C7"/>
+    </linearGradient>
+  </defs>
+  <path d="M151 58h158l79 79v287c0 18-14 32-32 32H151c-18 0-32-14-32-32V90c0-18 14-32 32-32Z" fill="url(#page)" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M309 62v67c0 10 8 18 18 18h61" fill="url(#fold)" stroke="#27CDE0" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M174 176h138M174 222h166M174 268h112" stroke="#fff" stroke-width="19" stroke-linecap="round"/>
+  <path d="M48 344c77 2 173-29 268-62 73-25 122-44 157-78-7 54-56 103-129 135-107 47-225 83-286 69-30-7-39-29-10-64Z" fill="url(#ribbon)"/>
+  <path d="M52 346c91-6 181-38 270-69 66-23 111-43 151-73" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <rect x="302" y="319" width="166" height="166" rx="43" fill="#082D5D" stroke="#fff" stroke-width="12"/>
+  <path d="m344 401 31 31 59-66" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
