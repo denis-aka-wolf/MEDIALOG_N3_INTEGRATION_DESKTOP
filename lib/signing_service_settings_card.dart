@@ -87,7 +87,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
   }
 
   Future<void> _checkConnection() async {
-    setState(() { _working = true; _message = null; _connected = null; });
+    setState(() { _working = true; _message = null; _connected = null; _databaseConnected = null; });
     try {
       final result = await _client.checkAdminAccess(
         serverAddress: _urlController.text,
@@ -113,7 +113,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
   }
 
   Future<void> _checkMedialogDatabase() async {
-    setState(() { _working = true; _message = null; _databaseConnected = null; });
+    setState(() { _working = true; _message = null; _databaseConnected = null; _connected = null; });
     try {
       final result = await _client.checkMedialogDatabase(
         serverAddress: _urlController.text,
