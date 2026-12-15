@@ -1,0 +1,152 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+
+class LocalStorageService {
+  LocalStorageService._();
+  static final LocalStorageService instance = LocalStorageService._();
+  static const _databaseName = 'medialog_n3.sqlite';
+  static const _schemaVersion = 1;
+  Database? _database;
+  String? _directoryPath;
+  String? _configurationPath;
+  bool _initialized = false;
+
+  String? get directoryPath => _directoryPath;
+  String? get databasePath => _directoryPath == null ? null : p.join(_directoryPath!, _databaseName);
+  bool get isInitialized => _initialized;
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) {
+      throw UnsupportedError('Локальное хранилище поддерживает Windows, Linux и macOS.');
+    }
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final executableDirectory = p.dirname(Platform.resolvedExecutable);
+    final appData = Platform.environment['APPDATA'] ??
+        Platform.environment['LOCALAPPDATA'] ??
+        Platform.environment['HOME'] ?? Directory.systemTemp.path;
+    final configDirectory = Directory(p.join(appData, 'MedialogN3'));
+    await configDirectory.create(recursive: true);
+    _configurationPath = p.join(configDirectory.path, 'storage_config.json');
+    String? configuredDirectory;
+    final configFile = File(_configurationPath!);
+    if (await configFile.exists()) {
+      try {
+        final decoded = jsonDecode(await configFile.readAsString());
+        if (decoded is Map<String, dynamic>) configuredDirectory = decoded['dataDirectory'] as String?;
+      } catch (_) {}
+    }
+    _directoryPath = configuredDirectory?.trim().isNotEmpty == true
+        ? configuredDirectory : p.join(executableDirectory, 'data');
+    await _openAt(_directoryPath!);
+    _initialized = true;
+  }
+
+  Future<void> _openAt(String directoryPath) async {
+    final directory = Directory(directoryPath);
+    await directory.create(recursive: true);
+    _database = await openDatabase(
+      p.join(directory.path, _databaseName),
+      version: _schemaVersion,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+        await db.execute('PRAGMA journal_mode = WAL');
+        await db.execute('PRAGMA busy_timeout = 5000');
+      },
+      onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
+    );
+    _directoryPath = directory.path;
+  }
+
+  Future<void> _createSchema(Database db, int version) async {
+    await db.execute('''CREATE TABLE doctors (
+      medecins_id INTEGER PRIMARY KEY, surname_io TEXT, nom TEXT, prenom TEXT,
+      specialisation TEXT, date_rogdeniq TEXT, snils TEXT, sys_snils TEXT,
+      crt_id TEXT, crt_provider_code TEXT, crt_alg_id TEXT, crt_storage_code TEXT,
+      source_updated_at TEXT, synced_at TEXT NOT NULL)''');
+    await db.execute('''CREATE TABLE doctor_certificates (
+      crypto_data_id INTEGER PRIMARY KEY, certificate TEXT, owner TEXT, date_to TEXT,
+      date_from TEXT, krn_create_date TEXT, krn_create_user_id INTEGER,
+      krn_modify_date TEXT, krn_modify_user_id INTEGER, krn_create_database_id INTEGER,
+      krn_modify_database_id INTEGER, krn_guid TEXT, doctor_id INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 0, fio TEXT, synced_at TEXT NOT NULL,
+      FOREIGN KEY (doctor_id) REFERENCES doctors(medecins_id) ON DELETE CASCADE)''');
+    await db.execute('CREATE INDEX idx_doctor_certificates_doctor ON doctor_certificates(doctor_id)');
+    await db.execute('CREATE INDEX idx_doctor_certificates_certificate ON doctor_certificates(certificate)');
+    await db.execute('''CREATE TABLE crypto_certificates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, thumbprint TEXT NOT NULL UNIQUE,
+      serial_number TEXT, subject TEXT, issuer TEXT, valid_from TEXT, valid_to TEXT,
+      has_private_key INTEGER NOT NULL DEFAULT 0, provider TEXT, container_name TEXT,
+      revoked INTEGER, checked_at TEXT NOT NULL, source TEXT NOT NULL)''');
+    await db.execute('CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)');
+    await db.execute('''CREATE TABLE sync_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, started_at TEXT NOT NULL,
+      completed_at TEXT, status TEXT NOT NULL, records_read INTEGER NOT NULL DEFAULT 0,
+      records_changed INTEGER NOT NULL DEFAULT 0, error TEXT)''');
+    await db.execute('''CREATE TABLE operation_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, operation_type TEXT NOT NULL,
+      entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT)''');
+    await db.execute('''CREATE TABLE operation_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, occurred_at TEXT NOT NULL,
+      operation_type TEXT NOT NULL, entity_type TEXT, entity_id TEXT,
+      result TEXT NOT NULL, details TEXT)''');
+    await db.execute('CREATE TABLE app_preferences (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  }
+
+  Future<void> _upgradeSchema(Database db, int oldVersion, int newVersion) async {
+    // Каждое последующее изменение структуры добавляется отдельной миграцией.
+  }
+
+  Future<void> changeDirectory(String newDirectoryPath) async {
+    if (!_initialized) await initialize();
+    if (newDirectoryPath.trim().isEmpty) throw ArgumentError('Не указан каталог хранения.');
+    final targetDirectory = Directory(newDirectoryPath.trim());
+    await targetDirectory.create(recursive: true);
+    final currentPath = databasePath!;
+    final targetPath = p.join(targetDirectory.path, _databaseName);
+    if (p.equals(p.normalize(currentPath), p.normalize(targetPath))) return;
+    final currentFile = File(currentPath);
+    final currentDb = _database;
+    if (currentDb != null && currentDb.isOpen) {
+      await currentDb.rawQuery('PRAGMA wal_checkpoint(FULL)');
+      await currentDb.close();
+      _database = null;
+    }
+    final targetFile = File(targetPath);
+    if (!await targetFile.exists() && await currentFile.exists()) {
+      await currentFile.copy(targetPath);
+    }
+    try {
+      await _openAt(targetDirectory.path);
+      await _saveConfiguration(targetDirectory.path);
+      _directoryPath = targetDirectory.path;
+    } catch (_) {
+      if (await currentFile.exists()) await _openAt(p.dirname(currentPath));
+      rethrow;
+    }
+  }
+
+  Future<void> _saveConfiguration(String directoryPath) async {
+    final file = File(_configurationPath!);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode({'dataDirectory': directoryPath}), flush: true);
+  }
+
+  Future<void> close() async {
+    final db = _database;
+    if (db != null && db.isOpen) await db.close();
+    _database = null;
+  }
+
+  Future<int> getDoctorCount() async {
+    final db = _database;
+    if (db == null || !db.isOpen) return 0;
+    return Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) AS count FROM doctors')) ?? 0;
+  }
+}
