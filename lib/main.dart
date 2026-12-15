@@ -7,6 +7,7 @@ import 'certificates_page.dart';
 import 'doctor_registry_page.dart';
 import 'local_storage_service.dart';
 import 'local_storage_settings_card.dart';
+import 'signing_service_settings_card.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -2365,6 +2366,8 @@ class SettingsPage extends StatelessWidget {
       const _PageHeading(title: 'Настройки', subtitle: 'Конфигурация приложения и интеграционных компонентов'),
       const SizedBox(height: 20),
       const LocalStorageSettingsCard(),
+      const SizedBox(height: 16),
+      const SigningServiceSettingsCard(),
       const SizedBox(height: 16),
       for (final s in sections) Card(child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
