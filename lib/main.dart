@@ -93,14 +93,9 @@ class _ColumnSettingsStore {
     if (_loaded) return;
     _loading ??= () async {
       try {
-        final root = Platform.environment['APPDATA'] ??
-            Platform.environment['LOCALAPPDATA'] ??
-            Platform.environment['HOME'] ??
-            Directory.systemTemp.path;
-        final directory = Directory('$root${Platform.pathSeparator}MedialogN3');
-        final file = File('${directory.path}${Platform.pathSeparator}column_preferences.json');
-        if (await file.exists()) {
-          final decoded = jsonDecode(await file.readAsString());
+        final stored = await LocalStorageService.instance.getPreference('column_preferences');
+        if (stored != null) {
+          final decoded = jsonDecode(stored);
           if (decoded is Map<String, dynamic>) {
             _values = decoded.entries
                 .where((entry) => entry.key != '_widths')
@@ -119,10 +114,18 @@ class _ColumnSettingsStore {
         }
       } catch (_) {
         _values = {};
+        _widths = {};
       }
       _loaded = true;
     }();
     await _loading;
+  }
+
+  static Future<void> _save() async {
+    await LocalStorageService.instance.setPreference(
+      'column_preferences',
+      jsonEncode({..._values, '_widths': _widths}),
+    );
   }
 
   static Future<List<String>> get(String screen, List<_ColumnSpec> options) async {
@@ -142,32 +145,17 @@ class _ColumnSettingsStore {
   static Future<void> setWidths(String screen, Map<String, double> widths) async {
     await _load();
     for (final entry in widths.entries) {
-      _widths['$screen:${entry.key}'] =
-          entry.value.clamp(90.0, 360.0).toDouble();
+      _widths['$screen:${entry.key}'] = entry.value.clamp(90.0, 360.0).toDouble();
     }
-    final root = Platform.environment['APPDATA'] ??
-        Platform.environment['LOCALAPPDATA'] ??
-        Platform.environment['HOME'] ?? Directory.systemTemp.path;
-    final directory = Directory('$root${Platform.pathSeparator}MedialogN3');
-    await directory.create(recursive: true);
-    final file = File('${directory.path}${Platform.pathSeparator}column_preferences.json');
-    await file.writeAsString(jsonEncode({..._values, '_widths': _widths}), flush: true);
+    await _save();
   }
 
   static Future<void> set(String screen, List<String> columns) async {
     await _load();
     _values[screen] = columns;
-    final root = Platform.environment['APPDATA'] ??
-        Platform.environment['LOCALAPPDATA'] ??
-        Platform.environment['HOME'] ??
-        Directory.systemTemp.path;
-    final directory = Directory('$root${Platform.pathSeparator}MedialogN3');
-    await directory.create(recursive: true);
-    final file = File('${directory.path}${Platform.pathSeparator}column_preferences.json');
-    await file.writeAsString(jsonEncode({..._values, '_widths': _widths}), flush: true);
+    await _save();
   }
 }
-
 
 final _patientColumns = <_ColumnSpec>[
   const _ColumnSpec('PATIENTS_ID', 'ID записи пациента · int', 2),
