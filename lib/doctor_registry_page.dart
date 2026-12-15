@@ -16,6 +16,9 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
   bool _loading = true;
   String? _error;
   int _total = 0;
+  int _offset = 0;
+  static const int _pageSize = 100;
+  bool _hasMore = false;
 
   @override
   void initState() {
@@ -34,12 +37,14 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final results = await Future.wait([
-        _repository.searchDoctors(query: _searchController.text, limit: 500),
+        _repository.searchDoctors(query: _searchController.text, limit: _pageSize + 1, offset: _offset),
         _repository.countDoctors(),
       ]);
       if (!mounted) return;
       setState(() {
-        _doctors = results[0] as List<DoctorRecord>;
+        final fetched = results[0] as List<DoctorRecord>;
+        _hasMore = fetched.length > _pageSize;
+        _doctors = fetched.take(_pageSize).toList(growable: false);
         _total = results[1] as int;
         _loading = false;
       });
@@ -89,20 +94,20 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
             children: [
               _RegistryMetric(label: 'Врачей в локальном реестре', value: '$_total', icon: Icons.medical_services_outlined),
               _RegistryMetric(label: 'Активных назначений', value: '$activeCertificates', icon: Icons.verified_outlined),
-              _RegistryMetric(label: 'Без активного сертификата', value: '$withoutCertificates', icon: Icons.warning_amber_outlined),
+              _RegistryMetric(label: 'Без активного сертификата на странице', value: '$withoutCertificates', icon: Icons.warning_amber_outlined),
             ],
           );
         }),
         const SizedBox(height: 18),
         TextField(
           controller: _searchController,
-          onSubmitted: (_) => _load(),
+          onSubmitted: (_) { _offset = 0; _load(); },
           decoration: InputDecoration(
             hintText: 'Поиск по ФИО, специальности или ID врача',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(
               tooltip: 'Очистить поиск',
-              onPressed: () { _searchController.clear(); _load(); },
+              onPressed: () { _searchController.clear(); _offset = 0; _load(); },
               icon: const Icon(Icons.close),
             ),
           ),
@@ -154,6 +159,23 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
               if (i != _doctors.length - 1) const Divider(height: 1, indent: 16),
             ],
           ])),
+        if (!_loading && _total > _pageSize) ...[
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Text('Строки ${_offset + 1}–${_offset + _doctors.length} из $_total',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+            const SizedBox(width: 12),
+            OutlinedButton(
+              onPressed: _offset == 0 ? null : () { setState(() => _offset = (_offset - _pageSize).clamp(0, _total)); _load(); },
+              child: const Text('Назад'),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: !_hasMore ? null : () { setState(() => _offset += _pageSize); _load(); },
+              child: const Text('Далее'),
+            ),
+          ]),
+        ],
         const SizedBox(height: 12),
         const Text('Источник истины: SQL Server Медиалога. SQLite хранит локальную проекцию и не изменяет данные Медиалога самостоятельно.',
           style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
