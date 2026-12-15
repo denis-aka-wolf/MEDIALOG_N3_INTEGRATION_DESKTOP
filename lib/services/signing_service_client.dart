@@ -95,6 +95,32 @@ class SigningServiceClient {
     return _checkResult(response);
   }
 
+  Future<List<Map<String, dynamic>>> fetchCryptoProCertificates({
+    required String serverAddress,
+    required String clientCertificateThumbprint,
+  }) async {
+    final response = await _request(
+      serverAddress: serverAddress,
+      path: '/api/v1/admin/certificates',
+      clientCertificateThumbprint: clientCertificateThumbprint,
+    );
+    final text = utf8.decode(response.body, allowMalformed: true);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SigningServiceApiException(
+        'Не удалось получить сертификаты CryptoPro. HTTP ${response.statusCode}: $text',
+        statusCode: response.statusCode,
+      );
+    }
+    final decoded = jsonDecode(text);
+    if (decoded is! Map<String, dynamic> || decoded['certificates'] is! List) {
+      throw const FormatException('Signing Service вернул список сертификатов в неизвестном формате.');
+    }
+    return (decoded['certificates'] as List)
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> fetchMedialogSnapshot({
     required String serverAddress,
     required String clientCertificateThumbprint,
