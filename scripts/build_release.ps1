@@ -24,7 +24,7 @@ if (-not (Test-Path -LiteralPath $PubspecPath)) {
 $Pubspec = Get-Content -LiteralPath $PubspecPath -Raw
 $PubspecVersionMatch = [regex]::Match(
     $Pubspec,
-    '(?m)^version:\s*[''"]?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?[''"]?\s*$'
+    '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?\s*$'
 )
 if (-not $PubspecVersionMatch.Success) {
     Stop-Build "Версия в pubspec.yaml должна иметь формат MAJOR.MINOR.PATCH или MAJOR.MINOR.PATCH+BUILD."
