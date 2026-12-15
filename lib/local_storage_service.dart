@@ -153,6 +153,24 @@ class LocalStorageService {
     _database = null;
   }
 
+  Future<String?> getPreference(String key) async {
+    final db = _database;
+    if (db == null || !db.isOpen) return null;
+    final rows = await db.query('app_preferences', columns: ['value_json'],
+      where: 'key = ?', whereArgs: [key], limit: 1);
+    return rows.isEmpty ? null : rows.first['value_json'] as String?;
+  }
+
+  Future<void> setPreference(String key, String value) async {
+    final db = _database;
+    if (db == null || !db.isOpen) throw StateError('Локальная база данных не открыта.');
+    await db.insert('app_preferences', {
+      'key': key,
+      'value_json': value,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<int> getDoctorCount() async {
     final db = _database;
     if (db == null || !db.isOpen) return 0;
