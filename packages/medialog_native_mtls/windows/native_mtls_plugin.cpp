@@ -263,6 +263,9 @@ void NativeMtlsPlugin::RegisterWithRegistrar(
 }
 
 void NativeMtlsPluginRegisterWithRegistrar(
-    flutter::PluginRegistrarWindows* registrar) {
-  NativeMtlsPlugin::RegisterWithRegistrar(registrar);
+    FlutterDesktopPluginRegistrarRef registrar) {
+  auto* plugin_registrar =
+      flutter::PluginRegistrarManager::GetInstance()
+          ->GetRegistrar<flutter::PluginRegistrarWindows>(registrar);
+  NativeMtlsPlugin::RegisterWithRegistrar(plugin_registrar);
 }
