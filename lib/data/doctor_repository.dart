@@ -374,7 +374,7 @@ class DoctorRepository {
 
   Future<List<CryptoProCertificateMatch>> findCryptoProMatches(String? medialogCertificate) async {
     final candidate = _normalizeHex(medialogCertificate ?? '');
-    if (candidate.isEmpty) return const [];
+    if (candidate.length < 8) return const [];
     final rows = await _database.query(
       'crypto_certificates',
       where: 'source_present = 1',
