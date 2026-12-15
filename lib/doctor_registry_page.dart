@@ -59,13 +59,17 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
   Widget build(BuildContext context) {
     final activeCertificates = _doctors.fold<int>(0, (sum, doctor) => sum + doctor.activeCertificateCount);
     final withoutCertificates = _doctors.where((doctor) => doctor.activeCertificateCount == 0).length;
-    return _PagePadding(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(28),
+      child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1440),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Врачи и сертификаты', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF1E344A))),
+        const SizedBox(height: 4),
+        const Text('Локальный реестр MEDECINS и назначений CRYPTO_DATA из Медиалога', style: TextStyle(fontSize: 12, color: Color(0xFF718096))),
+        const SizedBox(height: 18),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Expanded(child: _PageHeading(
-            title: 'Врачи и сертификаты',
-            subtitle: 'Локальный реестр MEDECINS и назначений CRYPTO_DATA из Медиалога',
-          )),
+          const Spacer(),
           OutlinedButton.icon(
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh, size: 17),
@@ -153,7 +157,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
         const SizedBox(height: 12),
         const Text('Источник истины: SQL Server Медиалога. SQLite хранит локальную проекцию и не изменяет данные Медиалога самостоятельно.',
           style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
-      ]),
+      ])),
     );
   }
 
