@@ -32,8 +32,7 @@ class MedialogSqlCheckResult {
   final String serverName;
 }
 
-/// Проверка прямого подключения desktop-клиента к MS SQL Server MEDIALOG.
-/// Запрос только читает системные свойства SQL Server.
+/// Прямое подключение к MEDIALOG через Microsoft.Data.SqlClient bridge.
 class MedialogSqlClient {
   Future<MedialogSqlCheckResult> check(MedialogSqlSettings settings) async {
     if (!Platform.isWindows) {
@@ -52,44 +51,25 @@ class MedialogSqlClient {
       throw const FormatException('Для SQL-аутентификации укажите логин и пароль.');
     }
 
-    MssqlConnection? connection;
+    final bridge = MedialogSqlBridge();
     try {
-      await MssqlRuntime.instance.initialize();
-      connection = settings.useWindowsAuthentication
-          ? await MssqlConnection.connectIntegrated(
-              host: host,
-              port: settings.port,
-              database: database,
-              applicationName: 'MEDIALOG N3 Desktop',
-            )
-          : await MssqlConnection.connect(
-              host: host,
-              port: settings.port,
-              database: database,
-              username: settings.username,
-              password: settings.password,
-              applicationName: 'MEDIALOG N3 Desktop',
-            );
-
-      final rows = await connection.queryRows('''
-        SELECT
-          DB_NAME() AS database_name,
-          CAST(SERVERPROPERTY('ProductVersion') AS varchar(50)) AS product_version,
-          CAST(SERVERPROPERTY('ServerName') AS varchar(256)) AS server_name
-      ''');
-      if (rows.length != 1) {
-        throw const FormatException('SQL Server вернул неожиданный ответ проверки.');
-      }
-      final row = rows.single;
+      await bridge.start();
+      await bridge.connect(
+        host: host,
+        port: settings.port,
+        database: database,
+        windowsAuthentication: settings.useWindowsAuthentication,
+        username: settings.username,
+        password: settings.password,
+      );
+      final row = await bridge.queryServerInfo();
       return MedialogSqlCheckResult(
         database: row['database_name']?.toString() ?? database,
         serverVersion: row['product_version']?.toString() ?? 'неизвестно',
         serverName: row['server_name']?.toString() ?? host,
       );
-    } on SocketException catch (error) {
-      throw StateError('Не удалось подключиться к SQL Server: ${error.message}');
     } finally {
-      if (connection != null) await connection.close();
+      await bridge.close();
     }
   }
 }

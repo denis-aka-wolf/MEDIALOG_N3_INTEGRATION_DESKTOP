@@ -107,7 +107,7 @@ internal static class Program
         var builder = new SqlConnectionStringBuilder
         {
             InitialCatalog = database,
-            ApplicationName = "Medialog FIAS",
+            ApplicationName = "MEDIALOG N3 Desktop",
             ConnectTimeout = 15,
             PersistSecurityInfo = false,
 
