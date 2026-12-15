@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:mssql_native/mssql_native.dart';
+import 'medialog_sql_bridge.dart';
 
 class MedialogSqlSettings {
   const MedialogSqlSettings({

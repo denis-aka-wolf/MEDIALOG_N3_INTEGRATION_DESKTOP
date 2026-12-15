@@ -126,6 +126,19 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Build "Не удалось собрать приложение для Windows."
 }
 
+$SqlBridgeProject = Join-Path $ProjectRoot "tools\\sql_server_bridge\\Medialog.SqlBridge.csproj"
+if (-not (Test-Path -LiteralPath $SqlBridgeProject -PathType Leaf)) {
+    Stop-Build "Не найден проект SQL bridge: $SqlBridgeProject"
+}
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    Stop-Build "Для сборки SQL bridge требуется .NET 10 SDK (команда dotnet не найдена)."
+}
+Write-Host "[3a/4] Сборка SQL Server bridge..." -ForegroundColor Cyan
+dotnet publish $SqlBridgeProject --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o $BuildPath
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "Не удалось собрать SQL Server bridge."
+}
+
 if (-not (Test-Path -LiteralPath $BuildPath -PathType Container)) {
     Stop-Build "Каталог с результатами сборки не найден: $BuildPath"
 }
