@@ -149,7 +149,7 @@ Encodable DoRequest(const Map& args) {
   Handles h;
   h.session=WinHttpOpen(L"MEDIALOG N3 Desktop/1.0",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
   if(!h.session){CertFreeCertificateContext(cert);CertCloseStore(store,0);return Encodable(Map{{Encodable("error"),Encodable("WinHttpOpen failed")}});}
-  WinHttpSetTimeouts(h.session,12000,12000,12000,35000);
+  WinHttpSetTimeouts(h.session,15000,15000,60000,120000);
   h.connection=WinHttpConnect(h.session,host.c_str(),parts.nPort,0);
   h.request=h.connection?WinHttpOpenRequest(h.connection,method.c_str(),path.c_str(),nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE):nullptr;
   if(!h.request){CertFreeCertificateContext(cert);CertCloseStore(store,0);return Encodable(Map{{Encodable("error"),Encodable("Cannot create HTTPS request")}});}
