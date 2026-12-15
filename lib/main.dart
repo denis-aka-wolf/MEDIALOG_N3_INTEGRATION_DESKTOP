@@ -951,42 +951,21 @@ class _SidebarTile extends StatelessWidget {
   }
 }
 
-class _TopBar extends StatefulWidget {
+class _TopBar extends StatelessWidget {
   const _TopBar();
 
-  @override
-  State<_TopBar> createState() => _TopBarState();
-}
+  Future<String> _connectionMode() async {
+    final address =
+        await LocalStorageService.instance.getPreference('signing_service_url');
+    final uri = Uri.tryParse(address?.trim() ?? '');
+    if (uri == null || uri.host.isEmpty) return 'Не настроено';
 
-class _TopBarState extends State<_TopBar> {
-  String _connectionMode = 'Не настроено';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadConnectionMode();
-  }
-
-  Future<void> _loadConnectionMode() async {
-    try {
-      final address = await LocalStorageService.instance.getPreference('signing_service_url');
-      final uri = Uri.tryParse(address?.trim() ?? '');
-      if (!mounted) return;
-      setState(() {
-        if (uri == null || uri.host.isEmpty) {
-          _connectionMode = 'Не настроено';
-        } else {
-          final host = uri.host.toLowerCase();
-          final isLoopback = host == 'localhost' ||
-              host == '127.0.0.1' ||
-              host == '::1' ||
-              host == '[::1]';
-          _connectionMode = isLoopback ? 'По сети' : 'Локальный режим';
-        }
-      });
-    } catch (_) {
-      if (mounted) setState(() => _connectionMode = 'Не настроено');
-    }
+    final host = uri.host.toLowerCase();
+    final isLoopback = host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '::1' ||
+        host == '[::1]';
+    return isLoopback ? 'По сети' : 'Локальный режим';
   }
 
   @override
@@ -1000,19 +979,29 @@ class _TopBarState extends State<_TopBar> {
       ),
       child: Row(
         children: [
-          const Text('Интеграция с ЕГИСЗ', style: TextStyle(color: Color(0xFF617286), fontSize: 12)),
+          const Text('Интеграция с ЕГИСЗ',
+              style: TextStyle(color: Color(0xFF617286), fontSize: 12)),
           const Spacer(),
-          const Icon(Icons.cloud_done_outlined, size: 17, color: Color(0xFF269B77)),
+          const Icon(Icons.cloud_done_outlined,
+              size: 17, color: Color(0xFF269B77)),
           const SizedBox(width: 7),
-          Text(_connectionMode, style: const TextStyle(fontSize: 11, color: Color(0xFF526477))),
+          FutureBuilder<String>(
+            future: _connectionMode(),
+            builder: (context, snapshot) => Text(
+              snapshot.data ?? 'Проверка подключения…',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF526477)),
+            ),
+          ),
           const SizedBox(width: 20),
           const CircleAvatar(
             radius: 16,
             backgroundColor: Color(0xFFE7EFF7),
-            child: Icon(Icons.person_outline, size: 18, color: Color(0xFF315879)),
+            child: Icon(Icons.person_outline,
+                size: 18, color: Color(0xFF315879)),
           ),
           const SizedBox(width: 9),
-          const Text('Оператор', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const Text('Оператор',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
