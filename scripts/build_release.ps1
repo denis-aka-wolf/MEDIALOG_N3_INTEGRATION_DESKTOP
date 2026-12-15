@@ -126,7 +126,7 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Build "Не удалось собрать приложение для Windows."
 }
 
-$SqlBridgeProject = Join-Path $ProjectRoot "tools\\sql_server_bridge\\Medialog.SqlBridge.csproj"
+$SqlBridgeProject = Join-Path $ProjectRoot "tools\sql_server_bridge\Medialog.SqlBridge.csproj"
 if (-not (Test-Path -LiteralPath $SqlBridgeProject -PathType Leaf)) {
     Stop-Build "Не найден проект SQL bridge: $SqlBridgeProject"
 }
