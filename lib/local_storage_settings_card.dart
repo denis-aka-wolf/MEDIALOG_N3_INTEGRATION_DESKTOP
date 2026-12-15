@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'local_storage_service.dart';
 
 class LocalStorageSettingsCard extends StatefulWidget {
@@ -23,8 +23,11 @@ class _LocalStorageSettingsCardState extends State<LocalStorageSettingsCard> {
     setState(() { _busy = true; _error = null; });
     try {
       await _storage.changeDirectory(selected);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Каталог локальных данных изменён.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Каталог локальных данных изменён.')),
+        );
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
