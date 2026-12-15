@@ -213,6 +213,11 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
 
   Future<void> _showDoctor(DoctorRecord doctor) async {
     final certificates = await _repository.getCertificates(doctor.id);
+    final matchesByCertificateId = <int, List<CryptoProCertificateMatch>>{};
+    for (final certificate in certificates) {
+      matchesByCertificateId[certificate.id] =
+          await _repository.findCryptoProMatches(certificate.certificate);
+    }
     if (!mounted) return;
     showDialog<void>(
       context: context,
@@ -255,6 +260,47 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
                         style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
                       Text('Действует: ${certificate.validFrom ?? 'не указано'} — ${certificate.validTo ?? 'не указано'}',
                         style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+                      const SizedBox(height: 8),
+                      if ((matchesByCertificateId[certificate.id] ?? const []).isEmpty)
+                        const Row(children: [
+                          Icon(Icons.search_off, size: 14, color: Color(0xFFB54708)),
+                          SizedBox(width: 6),
+                          Expanded(child: Text('Нет точного совпадения по серийному номеру или SHA-1 thumbprint в хранилище CryptoPro сервера.',
+                            style: TextStyle(fontSize: 10, color: Color(0xFFB54708)))),
+                        ])
+                      else
+                        for (final match in matchesByCertificateId[certificate.id]!)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Icon(
+                                match.isReadyForSigning ? Icons.verified_outlined : Icons.warning_amber_outlined,
+                                size: 14,
+                                color: match.isReadyForSigning ? const Color(0xFF23845B) : const Color(0xFFB54708),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(
+                                  'Совпадение по ${match.matchType == 'serialNumber' ? 'серийному номеру' : 'SHA-1 thumbprint'}',
+                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                                ),
+                                Text(match.subject ?? 'Владелец сертификата не указан',
+                                  style: const TextStyle(fontSize: 10, color: Color(0xFF718096))),
+                                Text(
+                                  !match.hasPrivateKey
+                                    ? 'Закрытый ключ недоступен'
+                                    : !match.dateRangeValid
+                                      ? 'Сертификат вне срока действия'
+                                      : match.isReadyForSigning
+                                        ? 'Bridge сообщает о готовности. Для подтверждения ключа нужен signing-test.'
+                                        : 'Сертификат найден, готовность к подписанию не подтверждена.',
+                                  style: const TextStyle(fontSize: 10, color: Color(0xFF718096)),
+                                ),
+                                Text('Отпечаток: ${match.thumbprint}',
+                                  style: const TextStyle(fontSize: 9, color: Color(0xFF8794A3))),
+                              ])),
+                            ]),
+                          ),
                     ]),
                   ),
             ],
