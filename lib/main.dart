@@ -4,8 +4,14 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
 import 'certificates_page.dart';
+import 'local_storage_service.dart';
+import 'local_storage_settings_card.dart';
 
-void main() => runApp(const MedialogN3App());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalStorageService.instance.initialize();
+  runApp(const MedialogN3App());
+}
 
 const _navItems = <_NavItem>[
   _NavItem('Обзор', Icons.space_dashboard_outlined),
@@ -2342,7 +2348,6 @@ class _AuditPageState extends State<AuditPage> {
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
-
   @override
   Widget build(BuildContext context) {
     const sections = [
@@ -2354,28 +2359,24 @@ class SettingsPage extends StatelessWidget {
       ('Архив и резервное копирование', 'Каталоги хранения, контроль целостности и резервные копии', Icons.backup_outlined),
       ('Автоматизация', 'Расписание, режим отправки и правила повторных попыток', Icons.schedule_outlined),
     ];
-    return _PagePadding(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _PageHeading(title: 'Настройки', subtitle: 'Конфигурация будущих интеграционных компонентов'),
-        const SizedBox(height: 20),
-        for (final s in sections)
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-              leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFF0F5F9), borderRadius: BorderRadius.circular(11)), child: Icon(s.$3, color: const Color(0xFF47799E))),
-              title: Text(s.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-              subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(s.$2, style: const TextStyle(fontSize: 10, color: Color(0xFF7C8B9A)))),
-              trailing: const Icon(Icons.chevron_right, color: Color(0xFF8996A4)),
-              onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(s.$1), content: const Text('Раздел будет реализован после утверждения визуального прототипа. Сейчас интеграции отключены.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Понятно'))])),
-            ),
-          ),
-        const SizedBox(height: 12),
-        const _CheckChip(label: 'Режим приложения', detail: 'Только демонстрация', ok: false),
-      ]),
-    );
+    return _PagePadding(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _PageHeading(title: 'Настройки', subtitle: 'Конфигурация приложения и интеграционных компонентов'),
+      const SizedBox(height: 20),
+      const LocalStorageSettingsCard(),
+      const SizedBox(height: 16),
+      for (final s in sections) Card(child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+        leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFF0F5F9), borderRadius: BorderRadius.circular(11)), child: Icon(s.$3, color: const Color(0xFF47799E))),
+        title: Text(s.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(s.$2, style: const TextStyle(fontSize: 10, color: Color(0xFF7C8B9A)))),
+        trailing: const Icon(Icons.chevron_right, color: Color(0xFF8996A4)),
+        onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(s.$1), content: const Text('Раздел будет подключён к интеграционным сервисам на следующем этапе.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Понятно'))])),
+      )),
+      const SizedBox(height: 12),
+      const _CheckChip(label: 'Локальное хранилище', detail: 'SQLite инициализирована', ok: true),
+    ]));
   }
 }
-
 class _InfoLine extends StatelessWidget {
   final String label, value;
   const _InfoLine({required this.label, required this.value});
