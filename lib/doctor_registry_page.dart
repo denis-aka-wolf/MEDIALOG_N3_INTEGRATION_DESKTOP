@@ -207,7 +207,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
         const SizedBox(height: 12),
         const Text('Источник истины: SQL Server Медиалога. SQLite хранит локальную проекцию и не изменяет данные Медиалога самостоятельно.',
           style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
-      ])),
+      ]))),
     );
   }
 
