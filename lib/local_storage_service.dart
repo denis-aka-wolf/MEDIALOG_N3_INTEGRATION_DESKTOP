@@ -135,6 +135,10 @@ class LocalStorageService {
       if (!doctorNames.contains('sys_snils_encrypted')) {
         await db.execute('ALTER TABLE doctors ADD COLUMN sys_snils_encrypted TEXT');
       }
+      // Очистить значения, которые прежняя версия могла ошибочно переименовать
+      // из открытого SNILS в поле с суффиксом encrypted.
+      await db.execute("UPDATE doctors SET snils_encrypted = NULL WHERE snils_encrypted IS NOT NULL AND snils_encrypted NOT LIKE 'enc:v1:%'");
+      await db.execute("UPDATE doctors SET sys_snils_encrypted = NULL WHERE sys_snils_encrypted IS NOT NULL AND sys_snils_encrypted NOT LIKE 'enc:v1:%'");
       if (!doctorNames.contains('source_present')) {
         await db.execute('ALTER TABLE doctors ADD COLUMN source_present INTEGER NOT NULL DEFAULT 1');
       }
