@@ -15,11 +15,16 @@ class SigningServiceCheckResult {
   bool get isSuccess => statusCode >= 200 && statusCode < 300;
 }
 
+class SigningServiceApiException implements Exception {
+  const SigningServiceApiException(this.message, {this.statusCode});
+  final String message;
+  final int? statusCode;
+  @override
+  String toString() => message;
+}
+
 class SigningServiceClient {
-  Future<SigningServiceCheckResult> checkAdminAccess({
-    required String serverAddress,
-    required String clientCertificateThumbprint,
-  }) async {
+  Uri _endpoint(String serverAddress, String path) {
     final base = Uri.tryParse(serverAddress.trim());
     if (base == null ||
         !base.hasAuthority ||
@@ -32,29 +37,84 @@ class SigningServiceClient {
         'Укажите HTTPS-адрес Signing Service без логина, пароля и query-параметров.',
       );
     }
+    final basePath = base.path.replaceFirst(RegExp(r'/+$'), '');
+    return base.replace(path: '$basePath$path');
+  }
+
+  Future<NativeMtlsResponse> _request({
+    required String serverAddress,
+    required String path,
+    required String clientCertificateThumbprint,
+  }) async {
     if (clientCertificateThumbprint.trim().isEmpty) {
       throw const FormatException('Выберите клиентский сертификат mTLS.');
     }
-
-    final basePath = base.path.replaceFirst(RegExp(r'/+$'), '');
-    final endpoint = base.replace(path: '$basePath/api/v1/admin/status');
-    final response = await NativeMtlsClient.request(
+    return NativeMtlsClient.request(
       method: 'GET',
-      url: endpoint.toString(),
+      url: _endpoint(serverAddress, path).toString(),
       thumbprint: clientCertificateThumbprint.replaceAll(' ', ''),
       headers: const {'Accept': 'application/json'},
     );
-    final responseText = utf8.decode(response.body, allowMalformed: true);
+  }
+
+  SigningServiceCheckResult _checkResult(NativeMtlsResponse response) {
+    final text = utf8.decode(response.body, allowMalformed: true);
     Map<String, dynamic>? json;
     try {
-      final decoded = jsonDecode(responseText);
+      final decoded = jsonDecode(text);
       if (decoded is Map<String, dynamic>) json = decoded;
     } catch (_) {}
-
     return SigningServiceCheckResult(
       statusCode: response.statusCode,
-      responseText: responseText,
+      responseText: text,
       responseJson: json,
     );
+  }
+
+  Future<SigningServiceCheckResult> checkAdminAccess({
+    required String serverAddress,
+    required String clientCertificateThumbprint,
+  }) async {
+    final response = await _request(
+      serverAddress: serverAddress,
+      path: '/api/v1/admin/status',
+      clientCertificateThumbprint: clientCertificateThumbprint,
+    );
+    return _checkResult(response);
+  }
+
+  Future<SigningServiceCheckResult> checkMedialogDatabase({
+    required String serverAddress,
+    required String clientCertificateThumbprint,
+  }) async {
+    final response = await _request(
+      serverAddress: serverAddress,
+      path: '/api/v1/admin/medialog/status',
+      clientCertificateThumbprint: clientCertificateThumbprint,
+    );
+    return _checkResult(response);
+  }
+
+  Future<Map<String, dynamic>> fetchMedialogSnapshot({
+    required String serverAddress,
+    required String clientCertificateThumbprint,
+  }) async {
+    final response = await _request(
+      serverAddress: serverAddress,
+      path: '/api/v1/admin/medialog/snapshot',
+      clientCertificateThumbprint: clientCertificateThumbprint,
+    );
+    final text = utf8.decode(response.body, allowMalformed: true);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SigningServiceApiException(
+        'Signing Service вернул HTTP ${response.statusCode}: $text',
+        statusCode: response.statusCode,
+      );
+    }
+    final decoded = jsonDecode(text);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Signing Service вернул снимок в неизвестном формате.');
+    }
+    return decoded;
   }
 }
