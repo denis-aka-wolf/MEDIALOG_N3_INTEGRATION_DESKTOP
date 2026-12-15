@@ -17,6 +17,13 @@ class LocalStorageService {
   String? get directoryPath => _directoryPath;
   String? get databasePath => _directoryPath == null ? null : p.join(_directoryPath!, _databaseName);
   bool get isInitialized => _initialized;
+  Database get database {
+    final db = _database;
+    if (!_initialized || db == null || !db.isOpen) {
+      throw StateError('Локальная база данных не открыта.');
+    }
+    return db;
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
