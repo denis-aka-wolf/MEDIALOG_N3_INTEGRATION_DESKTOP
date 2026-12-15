@@ -21,6 +21,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
   bool _loading = true;
   bool _working = false;
   bool? _connected;
+  bool? _databaseConnected;
 
   @override
   void initState() {
@@ -111,6 +112,35 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
     }
   }
 
+  Future<void> _checkMedialogDatabase() async {
+    setState(() { _working = true; _message = null; _databaseConnected = null; });
+    try {
+      final result = await _client.checkMedialogDatabase(
+        serverAddress: _urlController.text,
+        clientCertificateThumbprint: _selectedThumbprint ?? '',
+      );
+      if (!mounted) return;
+      final server = result.responseJson?['server']?.toString() ?? '';
+      final database = result.responseJson?['database']?.toString() ?? '';
+      final schema = result.responseJson?['schema']?.toString() ?? '';
+      setState(() {
+        _databaseConnected = result.isSuccess;
+        _message = result.isSuccess
+          ? 'SQL Медиалога доступен: $server / $database ($schema).'
+          : 'SQL Медиалога недоступен. HTTP ${result.statusCode}. Проверьте конфигурацию адаптера на сервере.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _databaseConnected = false;
+          _message = 'Ошибка проверки SQL Медиалога: $error';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     NativeClientCertificate? selected;
@@ -183,8 +213,8 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
           if (_message != null) ...[
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(_connected == true ? Icons.check_circle_outline : _connected == false ? Icons.error_outline : Icons.info_outline,
-                size: 17, color: _connected == true ? const Color(0xFF23845B) : _connected == false ? const Color(0xFFB42318) : const Color(0xFF718096)),
+              Icon(_databaseConnected == true || _connected == true ? Icons.check_circle_outline : _databaseConnected == false || _connected == false ? Icons.error_outline : Icons.info_outline,
+                size: 17, color: _databaseConnected == true || _connected == true ? const Color(0xFF23845B) : _databaseConnected == false || _connected == false ? const Color(0xFFB42318) : const Color(0xFF718096)),
               const SizedBox(width: 8),
               Expanded(child: SelectableText(_message!, style: const TextStyle(fontSize: 11))),
             ]),
@@ -198,10 +228,13 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
             ),
             FilledButton.icon(
               onPressed: _working || _loading || _certificates.isEmpty ? null : _checkConnection,
-              icon: _working
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.link, size: 17),
+              icon: const Icon(Icons.link, size: 17),
               label: const Text('Проверить mTLS и Admin'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _working || _loading || _certificates.isEmpty ? null : _checkMedialogDatabase,
+              icon: const Icon(Icons.storage_outlined, size: 17),
+              label: const Text('Проверить БД Медиалога'),
             ),
           ]),
         ]),
