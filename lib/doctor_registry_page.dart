@@ -64,7 +64,7 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Синхронизация завершена: врачей ${result.doctorsReceived}, сертификатов ${result.certificatesReceived}.'),
+        content: Text('Синхронизация завершена: врачей ${result.doctorsReceived}, назначений ${result.certificatesReceived}, сертификатов CryptoPro ${result.cryptoCertificatesReceived}.'),
       ));
     } catch (error) {
       if (!mounted) return;
