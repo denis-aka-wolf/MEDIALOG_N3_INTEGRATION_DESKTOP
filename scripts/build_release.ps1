@@ -76,6 +76,10 @@ git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
     Stop-Build "В Git уже есть staged-изменения. Сначала закоммитьте их или уберите из индекса, чтобы сценарий не включил их в коммит версии."
 }
+git diff --quiet -- pubspec.yaml
+if ($LASTEXITCODE -ne 0) {
+    Stop-Build "pubspec.yaml содержит незакоммиченные изменения. Сначала сохраните их отдельным коммитом."
+}
 $Branch = git branch --show-current
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Branch)) {
     Stop-Build "Не удалось определить текущую Git-ветку."
