@@ -9,6 +9,7 @@ import 'doctor_registry_page.dart';
 import 'local_storage_service.dart';
 import 'local_storage_settings_card.dart';
 import 'medialog_sql_settings_card.dart';
+import 'netrika_workspace_page.dart';
 import 'signing_service_settings_card.dart';
 
 Future<void> main() async {
@@ -26,6 +27,7 @@ const _navItems = <_NavItem>[
   _NavItem('Журнал действий', Icons.receipt_long_outlined),
   _NavItem('Управление ЭЦП', Icons.verified_user_outlined),
   _NavItem('Врачи и сертификаты', Icons.medical_services_outlined),
+  _NavItem('Справочники НСИ', Icons.menu_book_outlined),
   _NavItem('Настройки', Icons.settings_outlined),
 ];
 
@@ -1028,14 +1030,15 @@ class _PageHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (index) {
-      0 => const DashboardPage(),
-      1 => const PreflightPage(),
-      2 => const QueuePage(),
-      3 => const ArchivePage(),
-      4 => const IemkPage(),
-      5 => const AuditPage(),
+      0 => const NetrikaWorkspacePage(section: 'overview'),
+      1 => const NetrikaWorkspacePage(section: 'preflight'),
+      2 => const NetrikaWorkspacePage(section: 'queue'),
+      3 => const NetrikaWorkspacePage(section: 'archive'),
+      4 => const NetrikaWorkspacePage(section: 'patients'),
+      5 => const NetrikaWorkspacePage(section: 'audit'),
       6 => const CertificatesPage(),
       7 => const DoctorRegistryPage(),
+      8 => const NetrikaWorkspacePage(section: 'nsi'),
       _ => const SettingsPage(),
     };
   }
