@@ -436,7 +436,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
         return Text(certificate.issuer, maxLines: 2, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 10));
       case 'validTo':
-        return Text(_date(certificate.to), style: const TextStyle(fontSize: 10));
+        return Text(_dateOrUnknown(certificate.to), style: const TextStyle(fontSize: 10));
       case 'remaining':
         return Text(_remaining(certificate.daysLeft),
           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _remainingColor(certificate)));
