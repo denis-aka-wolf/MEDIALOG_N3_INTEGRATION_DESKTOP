@@ -1,4 +1,5 @@
 import 'medialog_sql_client.dart';
+import 'medialog_sql_bridge.dart';
 
 class NetrikaWorkspaceData {
   const NetrikaWorkspaceData({
@@ -170,7 +171,7 @@ class NetrikaSqlClient {
   }
 
   Future<List<Map<String, Object?>>> _semdQuery(
-    dynamic bridge,
+    MedialogSqlBridge bridge,
     String whereClause,
     int limit,
   ) async {
@@ -186,19 +187,14 @@ class NetrikaSqlClient {
         COALESCE(d.Status_readable, st.NAME, CAST(d.Status AS varchar(20))) AS StatusName,
         d.DATE_ENTRY,
         DATALENGTH(d.SEMD_DOC) AS XmlBytes,
-        COUNT(s.ElectroDigSig_ID) AS SignatureCount
+        (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[ElectroDigSig] s
+          WHERE s.MSS_SEMD_DOC_ID = d.MSS_SEMD_DOC_ID) AS SignatureCount
       FROM [Netrika].[dbo].[MSS_SEMD_DOC] d
       LEFT JOIN [Netrika].[dbo].[MSS_STATUS] st
         ON st.MSS_STATUS_ID = d.Status
       LEFT JOIN [Netrika].[dbo].[NSI_TYPES_SEMD_1079] t
         ON t.ID = d.SEMD_ID
-      LEFT JOIN [Netrika].[dbo].[ElectroDigSig] s
-        ON s.MSS_SEMD_DOC_ID = d.MSS_SEMD_DOC_ID
       $whereClause
-      GROUP BY
-        d.MSS_SEMD_DOC_ID, d.SEMD_ID, t.NAME, d.MSS_DATA_TO_NETRIKA_ID,
-        d.MOTCONSU_ID, d.IdDocumentMis, d.Status, d.Status_readable,
-        st.NAME, d.DATE_ENTRY, d.SEMD_DOC
       ORDER BY d.MSS_SEMD_DOC_ID DESC
     ''');
   }
