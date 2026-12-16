@@ -269,7 +269,7 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
                   .where((row) => RegExp(r'^NSI_[A-Z0-9_]+$').hasMatch(row['NameTable']?.toString() ?? ''))
                   .map((row) => DropdownMenuItem<String>(
                     value: row['NameTable'].toString(),
-                    child: Text('\${row['NameRUS'] ?? row['NameTable']} · \${row['NameTable']}', overflow: TextOverflow.ellipsis),
+                    child: Text('${row['NameRUS'] ?? row['NameTable']} · ${row['NameTable']}', overflow: TextOverflow.ellipsis),
                   )).toList(),
               onChanged: _loading ? null : _loadNsiTable,
             ),
@@ -308,7 +308,7 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
               const SizedBox(width: 6),
               const Expanded(child: Text('Источник: SQL Server · Netrika / Medialog. Режим чтения, без изменения исходной базы.',
                 style: TextStyle(fontSize: 10, color: Color(0xFF8290A0)))),
-              Text('\${rows.length} записей', style: const TextStyle(fontSize: 10, color: Color(0xFF8290A0))),
+              Text('${rows.length} записей', style: const TextStyle(fontSize: 10, color: Color(0xFF8290A0))),
             ],
           ),
         ],
