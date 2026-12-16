@@ -92,7 +92,35 @@ class NetrikaSqlClient {
             ORDER BY s.ElectroDigSig_ID DESC
           '''));
         case 'preflight':
-          return NetrikaWorkspaceData(rows: await bridge.query('''
+          final candidates = await bridge.query('''
+            SELECT TOP (100)
+              MOTCONSU_ID,
+              PATIENTS_ID,
+              IdCaseMis,
+              OpenDate,
+              CloseDate,
+              FamilyName_Patients,
+              GivenName_Patients,
+              MiddleName_Patient,
+              BirthDate_Patients,
+              IdCaseType,
+              IdCaseResult,
+              IdPersonMis_DoctorInCharge,
+              FamilyName_DoctorInCharge,
+              GivenName_DoctorInCharge,
+              MiddleName_DoctorInCharge,
+              IdSpeciality_DoctorInCharge,
+              IdPosition_DoctorInCharge,
+              MkbCode,
+              Comment,
+              MedOrgName,
+              MedFIO,
+              Header,
+              CreationDate
+            FROM [Netrika].[dbo].[MSS_VIEW_ENTRY_FOR_NETRIKA]
+            ORDER BY OpenDate DESC
+          ''');
+          final parameters = await bridge.query('''
             SELECT TOP (1000)
               'Параметр МО' AS RecordType,
               CAST(FM_ORG_ID AS varchar(30)) AS ContextId,
@@ -117,7 +145,8 @@ class NetrikaSqlClient {
               COALESCE(NAME, '')
             FROM [Netrika].[dbo].[NSI_TYPES_SEMD_1079]
             ORDER BY RecordType, RecordName
-          '''));
+          ''');
+          return NetrikaWorkspaceData(rows: candidates, catalog: parameters);
         case 'patients':
           return NetrikaWorkspaceData(rows: await bridge.query('''
             SELECT TOP (500)
