@@ -20,10 +20,11 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
   List<Map<String, Object?>> _summary = [];
   List<Map<String, Object?>> _catalog = [];
   String? _selectedNsiTable;
+  bool _showPreflightParameters = false;
 
   static const _titles = <String, (String, String)>{
     'overview': ('Обзор интеграции Netrika', 'Состояние обмена, документов СЭМД, подписей и справочников'),
-    'preflight': ('Предварительный контроль', 'Параметры МО, статусы обмена и доступные типы СЭМД из Netrika'),
+    'preflight': ('Предварительный контроль', 'Кандидаты на выгрузку из MSS_VIEW_ENTRY_FOR_NETRIKA и параметры проверки'),
     'queue': ('Очередь СЭМД', 'Документы со статусами формирования, готовности и перевыгрузки'),
     'archive': ('Архив документов', 'Документы СЭМД, сохранённые в Netrika'),
     'patients': ('ИЭМК пациентов', 'Карточки пациентов из MEDIALOG 7'),
@@ -121,8 +122,9 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
 
   List<Map<String, Object?>> get _filteredRows {
     final query = _search.text.trim().toLowerCase();
-    if (query.isEmpty) return _rows;
-    return _rows.where((row) => row.values.any(
+    final sourceRows = widget.section == 'preflight' && _showPreflightParameters ? _catalog : _rows;
+    if (query.isEmpty) return sourceRows;
+    return sourceRows.where((row) => row.values.any(
       (value) => _display(value).toLowerCase().contains(query),
     )).toList(growable: false);
   }
@@ -171,6 +173,25 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
       'Code': 'Поле кода',
       'DisplayName': 'Поле наименования',
       'VersionsKit': 'Набор версий',
+      'OpenDate': 'Дата открытия',
+      'CloseDate': 'Дата закрытия',
+      'FamilyName_Patients': 'Фамилия пациента',
+      'GivenName_Patients': 'Имя пациента',
+      'MiddleName_Patient': 'Отчество пациента',
+      'BirthDate_Patients': 'Дата рождения',
+      'IdCaseType': 'Тип случая',
+      'IdCaseResult': 'Исход случая',
+      'IdPersonMis_DoctorInCharge': 'ID врача',
+      'FamilyName_DoctorInCharge': 'Фамилия врача',
+      'GivenName_DoctorInCharge': 'Имя врача',
+      'MiddleName_DoctorInCharge': 'Отчество врача',
+      'IdSpeciality_DoctorInCharge': 'Специальность врача',
+      'IdPosition_DoctorInCharge': 'Должность врача',
+      'MkbCode': 'Код МКБ-10',
+      'MedOrgName': 'Медицинская организация',
+      'MedFIO': 'Врач',
+      'Header': 'Заголовок документа',
+      'CreationDate': 'Дата формирования',
     };
     return labels[key] ?? key;
   }
@@ -261,6 +282,22 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
               )).toList(),
             ),
             const SizedBox(height: 14),
+          ],
+          if (widget.section == 'preflight' && _catalog.isNotEmpty) ...[
+            DropdownButtonFormField<String>(
+              initialValue: _showPreflightParameters ? 'parameters' : 'candidates',
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Набор данных'),
+              items: const [
+                DropdownMenuItem(value: 'candidates', child: Text('Кандидаты на выгрузку')),
+                DropdownMenuItem(value: 'parameters', child: Text('Параметры, статусы и типы СЭМД')),
+              ],
+              onChanged: _loading ? null : (value) => setState(() {
+                _showPreflightParameters = value == 'parameters';
+                _search.clear();
+              }),
+            ),
+            const SizedBox(height: 12),
           ],
           if (widget.section == 'nsi' && _catalog.isNotEmpty) ...[
             DropdownButtonFormField<String>(
