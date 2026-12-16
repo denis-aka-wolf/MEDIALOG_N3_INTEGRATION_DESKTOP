@@ -70,6 +70,16 @@ class MedialogSqlClient {
     );
   }
 
+  /// Opens a connection using the saved MEDIALOG SQL settings.
+  /// The same SQL Server login must have read access to both Medialog and Netrika.
+  Future<MedialogSqlBridge> openSavedConnection() async {
+    final settings = await loadSavedSettings();
+    if (settings == null) {
+      throw StateError('Сначала настройте подключение к MEDIALOG SQL Server.');
+    }
+    return _connect(settings);
+  }
+
   Future<MedialogSqlCheckResult> check(MedialogSqlSettings settings) async {
     final bridge = await _connect(settings);
     try {
