@@ -102,7 +102,7 @@ class MedialogSqlClient {
           (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[NSI_INFO]) AS nsi_reference_count
       ''');
       if (tableCounts.isEmpty) {
-        throw const FormatException('MEDIALOG не вернул результат проверки таблиц MEDECINS и CRYPTO_DATA.');
+        throw const FormatException('SQL Server не вернул результат проверки таблиц Medialog и Netrika.');
       }
       return MedialogSqlCheckResult(
         database: rows['database_name']?.toString() ?? settings.database,
