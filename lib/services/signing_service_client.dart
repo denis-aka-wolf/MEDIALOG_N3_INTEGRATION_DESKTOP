@@ -83,18 +83,6 @@ class SigningServiceClient {
     return _checkResult(response);
   }
 
-  Future<SigningServiceCheckResult> checkMedialogDatabase({
-    required String serverAddress,
-    required String clientCertificateThumbprint,
-  }) async {
-    final response = await _request(
-      serverAddress: serverAddress,
-      path: '/api/v1/admin/medialog/status',
-      clientCertificateThumbprint: clientCertificateThumbprint,
-    );
-    return _checkResult(response);
-  }
-
   Future<SigningServiceCheckResult> testSigningCertificate({
     required String serverAddress,
     required String clientCertificateThumbprint,

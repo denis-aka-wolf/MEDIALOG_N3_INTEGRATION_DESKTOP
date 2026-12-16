@@ -32,6 +32,36 @@ class WindowsSecretStore {
     return File('${directory.path}\\medialog_sql_password.dpapi');
   }
 
+  /// Protects a value in memory with DPAPI for the current Windows user.
+  /// The enc:v1 value can safely be persisted in the local SQLite database.
+  static String protectValue(String value) {
+    if (!Platform.isWindows) {
+      throw UnsupportedError('DPAPI доступен только в Windows.');
+    }
+    final bytes = Uint8List.fromList(utf8.encode(value));
+    final input = calloc<_DataBlob>();
+    final output = calloc<_DataBlob>();
+    final inputBytes = calloc<Uint8>(bytes.length);
+    try {
+      inputBytes.asTypedList(bytes.length).setAll(0, bytes);
+      input.ref..cbData = bytes.length..pbData = inputBytes;
+      if (_protect(input, nullptr, nullptr, nullptr, nullptr, 1, output) == 0) {
+        throw StateError('CryptProtectData: ${_lastError()}');
+      }
+      final encrypted = Uint8List.fromList(
+        output.ref.pbData.asTypedList(output.ref.cbData),
+      );
+      return 'enc:v1:${base64Encode(encrypted)}';
+    } finally {
+      bytes.fillRange(0, bytes.length, 0);
+      inputBytes.asTypedList(bytes.length).fillRange(0, bytes.length, 0);
+      if (output.ref.pbData != nullptr) _localFree(output.ref.pbData.cast());
+      calloc.free(inputBytes);
+      calloc.free(input);
+      calloc.free(output);
+    }
+  }
+
   static Future<void> save(String value) async {
     final bytes = Uint8List.fromList(utf8.encode(value));
     final input = calloc<_DataBlob>();

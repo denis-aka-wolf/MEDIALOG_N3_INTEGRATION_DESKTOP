@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:medialog_native_mtls/medialog_native_mtls.dart';
 import 'local_storage_service.dart';
 import 'services/signing_service_client.dart';
+import 'services/medialog_sql_client.dart';
 
 class SigningServiceSettingsCard extends StatefulWidget {
   const SigningServiceSettingsCard({super.key});
@@ -115,29 +116,17 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
   }
 
   Future<void> _checkMedialogDatabase() async {
-    setState(() { _working = true; _message = null; _databaseConnected = null; _connected = null; });
+    setState(() { _working = true; _message = null; _databaseConnected = null; });
     try {
-      await _storage.setPreference('signing_service_url', _urlController.text.trim());
-      await _storage.setPreference('signing_client_thumbprint', _selectedThumbprint ?? '');
-      final result = await _client.checkMedialogDatabase(
-        serverAddress: _urlController.text,
-        clientCertificateThumbprint: _selectedThumbprint ?? '',
-      );
+      final settings = await MedialogSqlClient.loadSavedSettings();
+      if (settings == null) {
+        throw StateError('Сначала заполните и сохраните настройки MEDIALOG SQL Server в разделе подключения к базе.');
+      }
+      final result = await MedialogSqlClient().check(settings);
       if (!mounted) return;
-      final status = result.responseJson;
-      final server = status?['server']?.toString() ?? '';
-      final port = status?['port']?.toString() ?? '';
-      final database = status?['database']?.toString() ?? '';
-      final schema = status?['schema']?.toString() ?? '';
-      final authMode = status?['authenticationMode']?.toString() ?? '';
-      final tcpReachable = status?['tcpReachable'] == true;
-      final sqlConnected = result.isSuccess && status?['connected'] == true;
-      final diagnostic = status?['diagnostic']?.toString() ?? result.responseText;
       setState(() {
-        _databaseConnected = sqlConnected;
-        _message = sqlConnected
-          ? 'SQL Медиалога доступен: $server:$port / $database ($schema), $authMode. TCP и проверка структуры таблиц пройдены.'
-          : 'БД Медиалога недоступна. TCP: ${tcpReachable ? "доступен" : "недоступен"}; $server:$port / $database; $authMode. $diagnostic';
+        _databaseConnected = true;
+        _message = 'Прямое подключение к MEDIALOG SQL успешно: ${result.serverName} / ${result.database}; SQL Server ${result.serverVersion}. Проверка выполнена через сохранённые SQL-настройки.';
       });
     } catch (error) {
       if (mounted) {
@@ -242,7 +231,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
               label: const Text('Проверить mTLS и Admin'),
             ),
             OutlinedButton.icon(
-              onPressed: _working || _loading || _certificates.isEmpty ? null : _checkMedialogDatabase,
+              onPressed: _working || _loading ? null : _checkMedialogDatabase,
               icon: const Icon(Icons.storage_outlined, size: 17),
               label: const Text('Проверить БД Медиалога'),
             ),

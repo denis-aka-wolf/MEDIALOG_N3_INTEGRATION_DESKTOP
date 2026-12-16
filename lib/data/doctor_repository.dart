@@ -120,11 +120,13 @@ class MedialogSnapshotResult {
     required this.certificatesReceived,
     required this.cryptoCertificatesReceived,
     required this.syncedAt,
+    this.warning,
   });
   final int doctorsReceived;
   final int certificatesReceived;
   final int cryptoCertificatesReceived;
   final DateTime syncedAt;
+  final String? warning;
 }
 
 class CryptoProCertificateMatch {
@@ -224,7 +226,8 @@ class DoctorRepository {
   Future<MedialogSnapshotResult> applySnapshot({
     required List<Map<String, Object?>> doctors,
     required List<Map<String, Object?>> certificates,
-    List<Map<String, Object?>> cryptoCertificates = const [],
+    List<Map<String, Object?>>? cryptoCertificates,
+    String? warning,
   }) async {
     final now = DateTime.now().toUtc();
     final stamp = now.toIso8601String();
@@ -232,7 +235,7 @@ class DoctorRepository {
       'source': 'medialog_integration',
       'started_at': stamp,
       'status': 'running',
-      'records_read': doctors.length + certificates.length + cryptoCertificates.length,
+      'records_read': doctors.length + certificates.length + (cryptoCertificates?.length ?? 0),
     });
 
     try {
@@ -300,8 +303,9 @@ class DoctorRepository {
           ]);
         }
 
-        await txn.update('crypto_certificates', {'source_present': 0});
-        for (final row in cryptoCertificates) {
+        if (cryptoCertificates != null) {
+          await txn.update('crypto_certificates', {'source_present': 0});
+          for (final row in cryptoCertificates) {
           final thumbprint = _normalizeHex(_stringValue(row['thumbprint']) ?? '');
           if (thumbprint.length != 40) {
             throw const FormatException('CryptoPro вернул сертификат без корректного SHA-1 thumbprint.');
@@ -332,6 +336,7 @@ class DoctorRepository {
             _boolValue(row['isReadyForSigning']) ? 1 : 0,
             stamp,
           ]);
+          }
         }
 
         final orphanRows = await txn.rawQuery('''
@@ -347,7 +352,7 @@ class DoctorRepository {
       await _database.update('sync_history', {
         'completed_at': DateTime.now().toUtc().toIso8601String(),
         'status': 'success',
-        'records_changed': doctors.length + certificates.length + cryptoCertificates.length,
+        'records_changed': doctors.length + certificates.length + (cryptoCertificates?.length ?? 0),
       }, where: 'id = ?', whereArgs: [syncId]);
 
       await _database.insert('sync_state', {
@@ -359,8 +364,9 @@ class DoctorRepository {
       return MedialogSnapshotResult(
         doctorsReceived: doctors.length,
         certificatesReceived: certificates.length,
-        cryptoCertificatesReceived: cryptoCertificates.length,
+        cryptoCertificatesReceived: cryptoCertificates?.length ?? 0,
         syncedAt: now,
+        warning: warning,
       );
     } catch (error) {
       await _database.update('sync_history', {

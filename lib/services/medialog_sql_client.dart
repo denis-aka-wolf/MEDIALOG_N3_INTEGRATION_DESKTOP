@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
+import '../local_storage_service.dart';
 import 'medialog_sql_bridge.dart';
+import 'windows_secret_store.dart';
 
 class MedialogSqlSettings {
   const MedialogSqlSettings({
@@ -32,9 +35,128 @@ class MedialogSqlCheckResult {
   final String serverName;
 }
 
-/// Прямое подключение к MEDIALOG через Microsoft.Data.SqlClient bridge.
+class MedialogSqlSnapshot {
+  const MedialogSqlSnapshot({
+    required this.doctors,
+    required this.certificates,
+  });
+
+  final List<Map<String, Object?>> doctors;
+  final List<Map<String, Object?>> certificates;
+}
+
+/// Direct MEDIALOG SQL access through the bundled Microsoft.Data.SqlClient bridge.
 class MedialogSqlClient {
+  static Future<MedialogSqlSettings?> loadSavedSettings() async {
+    final raw = await LocalStorageService.instance.getPreference('medialog_sql_settings');
+    if (raw == null || raw.trim().isEmpty) return null;
+
+    final value = jsonDecode(raw);
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Сохранённые настройки MEDIALOG имеют неверный формат.');
+    }
+    final windowsAuth = value['windowsAuth'] as bool? ?? true;
+    return MedialogSqlSettings(
+      host: value['host']?.toString() ?? '',
+      port: int.tryParse(value['port']?.toString() ?? '') ?? 1433,
+      database: value['database']?.toString() ?? '',
+      useWindowsAuthentication: windowsAuth,
+      username: value['username']?.toString() ?? '',
+      password: windowsAuth ? '' : (await WindowsSecretStore.load() ?? ''),
+    );
+  }
+
   Future<MedialogSqlCheckResult> check(MedialogSqlSettings settings) async {
+    final bridge = await _connect(settings);
+    try {
+      final rows = await bridge.queryServerInfo();
+      return MedialogSqlCheckResult(
+        database: rows['database_name']?.toString() ?? settings.database,
+        serverVersion: rows['product_version']?.toString() ?? 'неизвестно',
+        serverName: rows['server_name']?.toString() ?? settings.host,
+      );
+    } finally {
+      await bridge.close();
+    }
+  }
+
+  /// Reads the actual MEDIALOG source tables. SNILS values are protected with
+  /// Windows DPAPI before they are persisted in the local SQLite database.
+  Future<MedialogSqlSnapshot> fetchSnapshot() async {
+    if (!Platform.isWindows) {
+      throw UnsupportedError('Подключение к MEDIALOG SQL поддерживается в Windows.');
+    }
+    final settings = await loadSavedSettings();
+    if (settings == null) {
+      throw StateError('Сначала настройте подключение к MEDIALOG SQL Server.');
+    }
+
+    final bridge = await _connect(settings);
+    try {
+      final doctorRows = await bridge.query('''
+        SELECT
+          MEDECINS_ID,
+          SURNAME_IO,
+          NOM,
+          PRENOM,
+          SPECIALISATION,
+          DATA_ROGDENIQ,
+          SNILS AS SNILS_VALUE,
+          SYS_SNILS AS SYS_SNILS_VALUE,
+          CRT_ID,
+          CRT_PROVIDER_CODE,
+          CRT_ALG_ID,
+          CRT_STORAGE_CODE
+        FROM dbo.MEDECINS
+        ORDER BY MEDECINS_ID
+      ''');
+
+      final certificateRows = await bridge.query('''
+        SELECT
+          CRYPTO_DATA_ID,
+          CERTIFICATE,
+          OWNER,
+          DATE_TO,
+          DATE_FROM,
+          KRN_CREATE_DATE,
+          KRN_CREATE_USER_ID,
+          KRN_MODIFY_DATE,
+          KRN_MODIFY_USER_ID,
+          KRN_CREATE_DATABASE_ID,
+          KRN_MODIFY_DATABASE_ID,
+          KRN_GUID,
+          DOCTOR_ID,
+          ACTIVE,
+          FIO
+        FROM dbo.CRYPTO_DATA
+        ORDER BY CRYPTO_DATA_ID
+      ''');
+
+      final protectedDoctors = <Map<String, Object?>>[];
+      for (final row in doctorRows) {
+        final protectedRow = Map<String, Object?>.from(row);
+        protectedRow['SNILS_ENCRYPTED'] = _protectSnilsValue(row['SNILS_VALUE']);
+        protectedRow['SYS_SNILS_ENCRYPTED'] = _protectSnilsValue(row['SYS_SNILS_VALUE']);
+        protectedRow.remove('SNILS_VALUE');
+        protectedRow.remove('SYS_SNILS_VALUE');
+        protectedDoctors.add(protectedRow);
+      }
+
+      return MedialogSqlSnapshot(
+        doctors: protectedDoctors,
+        certificates: certificateRows,
+      );
+    } finally {
+      await bridge.close();
+    }
+  }
+
+  String? _protectSnilsValue(Object? value) {
+    if (value == null || value.toString().isEmpty) return null;
+    return WindowsSecretStore.protectValue(value.toString());
+  }
+
+  Future<MedialogSqlBridge> _connect(MedialogSqlSettings settings) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('Подключение к MEDIALOG SQL поддерживается в Windows.');
     }
@@ -62,14 +184,10 @@ class MedialogSqlClient {
         username: settings.username,
         password: settings.password,
       );
-      final row = await bridge.queryServerInfo();
-      return MedialogSqlCheckResult(
-        database: row['database_name']?.toString() ?? database,
-        serverVersion: row['product_version']?.toString() ?? 'неизвестно',
-        serverName: row['server_name']?.toString() ?? host,
-      );
-    } finally {
+      return bridge;
+    } catch (_) {
       await bridge.close();
+      rethrow;
     }
   }
 }
