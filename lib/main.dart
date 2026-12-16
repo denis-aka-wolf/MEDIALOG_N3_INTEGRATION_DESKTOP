@@ -25,6 +25,7 @@ const _navItems = <_NavItem>[
   _NavItem('Архив документов', Icons.folder_open_outlined),
   _NavItem('ИЭМК пациентов', Icons.medical_information_outlined),
   _NavItem('Журнал действий', Icons.receipt_long_outlined),
+  _NavItem('Подписи документов', Icons.draw_outlined),
   _NavItem('Управление ЭЦП', Icons.verified_user_outlined),
   _NavItem('Врачи и сертификаты', Icons.medical_services_outlined),
   _NavItem('Справочники НСИ', Icons.menu_book_outlined),
@@ -1036,9 +1037,10 @@ class _PageHost extends StatelessWidget {
       3 => const NetrikaWorkspacePage(section: 'archive'),
       4 => const NetrikaWorkspacePage(section: 'patients'),
       5 => const NetrikaWorkspacePage(section: 'audit'),
-      6 => const CertificatesPage(),
-      7 => const DoctorRegistryPage(),
-      8 => const NetrikaWorkspacePage(section: 'nsi'),
+      6 => const NetrikaWorkspacePage(section: 'signatures'),
+      7 => const CertificatesPage(),
+      8 => const DoctorRegistryPage(),
+      9 => const NetrikaWorkspacePage(section: 'nsi'),
       _ => const SettingsPage(),
     };
   }
