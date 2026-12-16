@@ -254,6 +254,14 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
               _DoctorDetailLine(label: 'Имя', value: doctor.firstName),
               _DoctorDetailLine(label: 'Специальность', value: doctor.specialisation),
               _DoctorDetailLine(label: 'Дата рождения', value: doctor.birthDate),
+              _DoctorDetailLine(
+                label: 'СНИЛС',
+                value: doctor.encryptedSnils == null ? null : 'Значение сохранено в локальной базе с защитой Windows DPAPI',
+              ),
+              _DoctorDetailLine(
+                label: 'SYS_SNILS',
+                value: doctor.encryptedSysSnils == null ? null : 'Значение сохранено в локальной базе с защитой Windows DPAPI',
+              ),
               _DoctorDetailLine(label: 'CRT_ID', value: doctor.crtId),
               const SizedBox(height: 8),
               const Text('СВЕРКА CRT_ID С ХРАНИЛИЩЕМ CRYPTOPRO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF718096))),
