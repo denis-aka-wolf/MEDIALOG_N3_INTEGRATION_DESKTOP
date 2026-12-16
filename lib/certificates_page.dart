@@ -38,7 +38,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
     'validTo': 'Действителен до',
     'remaining': 'Осталось',
     'state': 'Статус',
-    'registration': 'Регистрация',
+    'registration': 'Назначение в Медиалоге',
   };
 
   @override
@@ -201,7 +201,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
                   _Metric(w, 'Действуют', '$active', 'Срок более 30 дней', const Color(0xFF23845B), Icons.verified_outlined),
                   _Metric(w, 'Истекают', '$expiring', 'Осталось не более 30 дней', const Color(0xFFD18A19), Icons.schedule_outlined),
                   _Metric(w, 'Истекли', '$expired', 'Требуется перевыпуск', const Color(0xFFC44545), Icons.gpp_bad_outlined),
-                  _Metric(w, 'Не зарегистрированы', '$pending', 'Нужна проверка привязки', const Color(0xFF477AA5), Icons.pending_actions_outlined),
+                  _Metric(w, 'Не указан срок', '$pending', 'Нужно проверить данные сертификата', const Color(0xFF477AA5), Icons.pending_actions_outlined),
                 ]);
               }),
               const SizedBox(height: 18),
@@ -518,7 +518,7 @@ extension on _CertificateState {
     _CertificateState.active => 'Действует',
     _CertificateState.expiring => 'Истекает скоро',
     _CertificateState.expired => 'Истёк',
-    _CertificateState.pending => 'Нет назначения',
+    _CertificateState.pending => 'Срок не указан',
     _CertificateState.revoked => 'Отозван',
   };
   Color get color => switch (this) {
@@ -548,7 +548,6 @@ class _Certificate {
     if (remaining == null) return _CertificateState.pending;
     if (remaining < 0) return _CertificateState.expired;
     if (remaining <= 30) return _CertificateState.expiring;
-    if (!registered) return _CertificateState.pending;
     return _CertificateState.active;
   }
 }
