@@ -129,26 +129,5 @@ class SigningServiceClient {
         .toList(growable: false);
   }
 
-  Future<Map<String, dynamic>> fetchMedialogSnapshot({
-    required String serverAddress,
-    required String clientCertificateThumbprint,
-  }) async {
-    final response = await _request(
-      serverAddress: serverAddress,
-      path: '/api/v1/admin/medialog/snapshot',
-      clientCertificateThumbprint: clientCertificateThumbprint,
-    );
-    final text = utf8.decode(response.body, allowMalformed: true);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw SigningServiceApiException(
-        'Signing Service вернул HTTP ${response.statusCode}: $text',
-        statusCode: response.statusCode,
-      );
-    }
-    final decoded = jsonDecode(text);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Signing Service вернул снимок в неизвестном формате.');
-    }
-    return decoded;
-  }
+
 }
