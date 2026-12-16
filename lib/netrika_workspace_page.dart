@@ -71,10 +71,12 @@ class _NetrikaWorkspacePageState extends State<NetrikaWorkspacePage> {
             .where((name) => RegExp(r'^NSI_[A-Z0-9_]+$').hasMatch(name))
             .toList();
         if (valid.isNotEmpty) {
-          selectedTable = _selectedNsiTable != null && valid.contains(_selectedNsiTable)
-              ? _selectedNsiTable
+          final currentTable = _selectedNsiTable;
+          final chosenTable = currentTable != null && valid.contains(currentTable)
+              ? currentTable
               : valid.first;
-          rows = await _client.loadNsiTable(selectedTable);
+          selectedTable = chosenTable;
+          rows = await _client.loadNsiTable(chosenTable);
         }
       }
       if (!mounted) return;
