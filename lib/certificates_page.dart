@@ -267,7 +267,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
             )),
             SizedBox(width: compact ? c.maxWidth : 250, child: DropdownButtonFormField<String>(
               initialValue: _type, isExpanded: true, decoration: const InputDecoration(isDense: true, labelText: 'Тип сертификата'),
-              items: ['Все типы', 'УКЭП врача', 'УКЭП медицинской организации', 'Служебный сертификат'].map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(),
+              items: ['Все типы', 'УКЭП врача', 'Сертификат CryptoPro'].map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _type = v ?? 'Все типы'),
             )),
           ]);
@@ -455,11 +455,11 @@ class _CertificatesPageState extends State<CertificatesPage> {
       Row(children: [Icon(Icons.security_outlined, size: 19, color: Color(0xFF477AA5)), SizedBox(width: 8), Text('Контроль безопасности', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))]),
       SizedBox(height: 12),
       _InfoRow(title: 'Закрытые ключи', value: 'Не извлекаются и не хранятся приложением', icon: Icons.key_off_outlined),
-      _InfoRow(title: 'Хранилище сертификатов', value: 'Не подключено', icon: Icons.storage_outlined),
-      _InfoRow(title: 'Криптопровайдер', value: 'CryptoPro CSP не подключён', icon: Icons.enhanced_encryption_outlined),
-      _InfoRow(title: 'Проверка отзыва', value: 'CRL / OCSP не выполняется', icon: Icons.fact_check_outlined),
+      _InfoRow(title: 'Источник сертификатов', value: 'Signing Service / CryptoPro Bridge', icon: Icons.storage_outlined),
+      _InfoRow(title: 'Закрытый ключ', value: 'Не извлекается приложением; доступ проверяется сервисом', icon: Icons.enhanced_encryption_outlined),
+      _InfoRow(title: 'Статус отзыва', value: 'Сервис пока не передаёт подтверждённый статус (revoked = NULL)', icon: Icons.fact_check_outlined),
       SizedBox(height: 8),
-      Text('Для промышленной эксплуатации потребуется интеграция с Windows Certificate Store и CryptoPro CSP, проверка цепочки доверия, срока действия и статуса отзыва сертификата, а также разграничение доступа к операциям.', style: TextStyle(fontSize: 11, height: 1.45, color: Color(0xFF68798B))),
+      Text('Инвентаризация загружается с Signing Service. Приложение не извлекает закрытые ключи. Фактическая доступность ключа и возможность подписания проверяются отдельной серверной диагностической операцией.', style: TextStyle(fontSize: 11, height: 1.45, color: Color(0xFF68798B))),
     ]),
   ));
 
@@ -518,7 +518,7 @@ extension on _CertificateState {
     _CertificateState.active => 'Действует',
     _CertificateState.expiring => 'Истекает скоро',
     _CertificateState.expired => 'Истёк',
-    _CertificateState.pending => 'Не зарегистрирован',
+    _CertificateState.pending => 'Нет назначения',
     _CertificateState.revoked => 'Отозван',
   };
   Color get color => switch (this) {
@@ -615,7 +615,7 @@ class _RegistrationBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
     decoration: BoxDecoration(color: registered ? const Color(0xFFE8F7EF) : const Color(0xFFEAF2FF), borderRadius: BorderRadius.circular(20)),
-    child: Text(registered ? 'Зарегистрирован' : 'Ожидает', style: TextStyle(color: registered ? const Color(0xFF18794E) : const Color(0xFF175CD3), fontSize: 10, fontWeight: FontWeight.w600)),
+    child: Text(registered ? 'Назначен' : 'Не назначен', style: TextStyle(color: registered ? const Color(0xFF18794E) : const Color(0xFF175CD3), fontSize: 10, fontWeight: FontWeight.w600)),
   );
 }
 
