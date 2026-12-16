@@ -123,7 +123,7 @@ class _MedialogSqlSettingsCardState extends State<MedialogSqlSettingsCard> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
             ]),
             const SizedBox(height: 7),
-            const Text('Прямое подключение desktop-приложения к SQL Server. Указанная база должна быть Medialog, а учётная запись должна иметь права чтения на Medialog и Netrika. Пароль SQL-аутентификации защищается Windows DPAPI для текущего пользователя.',
+            const Text('Прямое подключение desktop-приложения к SQL Server. Приложение читает данные из баз Medialog и Netrika на одном сервере, поэтому учётная запись должна иметь права чтения на обе базы. Пароль SQL-аутентификации защищается Windows DPAPI для текущего пользователя.',
               style: TextStyle(fontSize: 11, color: Color(0xFF718096))),
             const SizedBox(height: 16),
             TextField(
