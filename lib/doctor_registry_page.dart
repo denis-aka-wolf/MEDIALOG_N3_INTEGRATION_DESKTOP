@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/doctor_repository.dart';
 import 'local_storage_service.dart';
 import 'services/medialog_sync_service.dart';
+import 'services/medialog_sql_client.dart';
 
 class DoctorRegistryPage extends StatefulWidget {
   const DoctorRegistryPage({super.key});
@@ -26,7 +27,18 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
   void initState() {
     super.initState();
     _repository = DoctorRepository(LocalStorageService.instance.database);
-    _load();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _load();
+    if (!mounted) return;
+    try {
+      final settings = await MedialogSqlClient.loadSavedSettings();
+      if (settings != null) await _synchronize();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
   }
 
   @override
@@ -64,7 +76,9 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Синхронизация завершена: врачей ${result.doctorsReceived}, назначений ${result.certificatesReceived}, сертификатов CryptoPro ${result.cryptoCertificatesReceived}.'),
+        content: Text(
+          'Синхронизация завершена: врачей ${result.doctorsReceived}, назначений ${result.certificatesReceived}, сертификатов CryptoPro ${result.cryptoCertificatesReceived}.${result.warning == null ? '' : '\n${result.warning}'}',
+        ),
       ));
     } catch (error) {
       if (!mounted) return;
@@ -240,6 +254,14 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
               _DoctorDetailLine(label: 'Имя', value: doctor.firstName),
               _DoctorDetailLine(label: 'Специальность', value: doctor.specialisation),
               _DoctorDetailLine(label: 'Дата рождения', value: doctor.birthDate),
+              _DoctorDetailLine(
+                label: 'СНИЛС',
+                value: doctor.encryptedSnils == null ? null : 'Значение сохранено в локальной базе с защитой Windows DPAPI',
+              ),
+              _DoctorDetailLine(
+                label: 'SYS_SNILS',
+                value: doctor.encryptedSysSnils == null ? null : 'Значение сохранено в локальной базе с защитой Windows DPAPI',
+              ),
               _DoctorDetailLine(label: 'CRT_ID', value: doctor.crtId),
               const SizedBox(height: 8),
               const Text('СВЕРКА CRT_ID С ХРАНИЛИЩЕМ CRYPTOPRO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF718096))),

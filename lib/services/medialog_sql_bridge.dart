@@ -86,6 +86,24 @@ class MedialogSqlBridge {
     });
   }
 
+  Future<List<Map<String, Object?>>> query(String sql) async {
+    final result = await _request('query', {
+      'sql': sql,
+      'parameters': <String, Object?>{},
+    });
+    if (result is! List) {
+      throw const FormatException('SQL Server вернул ответ запроса в неизвестном формате.');
+    }
+    return result.map((row) {
+      if (row is! Map) {
+        throw const FormatException('SQL Server вернул строку в неизвестном формате.');
+      }
+      return row.map<String, Object?>(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+    }).toList(growable: false);
+  }
+
   Future<Map<String, Object?>> queryServerInfo() async {
     final result = await _request('query', {
       'sql': '''

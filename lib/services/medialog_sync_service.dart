@@ -1,48 +1,54 @@
 import '../data/doctor_repository.dart';
 import '../local_storage_service.dart';
+import 'medialog_sql_client.dart';
 import 'signing_service_client.dart';
 
 class MedialogSyncService {
   MedialogSyncService({
     LocalStorageService? storage,
     SigningServiceClient? client,
+    MedialogSqlClient? sqlClient,
   })  : _storage = storage ?? LocalStorageService.instance,
-        _client = client ?? SigningServiceClient();
+        _client = client ?? SigningServiceClient(),
+        _sqlClient = sqlClient ?? MedialogSqlClient();
 
   final LocalStorageService _storage;
   final SigningServiceClient _client;
+  final MedialogSqlClient _sqlClient;
 
   Future<MedialogSnapshotResult> synchronize() async {
+    // MEDECINS and CRYPTO_DATA are read directly from the configured SQL Server.
+    final snapshot = await _sqlClient.fetchSnapshot();
+
     final serverAddress = await _storage.getPreference('signing_service_url');
     final thumbprint = await _storage.getPreference('signing_client_thumbprint');
-    if (serverAddress == null || serverAddress.trim().isEmpty) {
-      throw StateError('Сначала укажите адрес Signing Service в настройках.');
-    }
-    if (thumbprint == null || thumbprint.trim().isEmpty) {
-      throw StateError('Сначала выберите клиентский mTLS-сертификат в настройках.');
-    }
+    List<Map<String, Object?>>? cryptoProCertificates;
+    String? warning;
 
-    final snapshot = await _client.fetchMedialogSnapshot(
-      serverAddress: serverAddress,
-      clientCertificateThumbprint: thumbprint,
-    );
-    final cryptoProCertificates = await _client.fetchCryptoProCertificates(
-      serverAddress: serverAddress,
-      clientCertificateThumbprint: thumbprint,
-    );
-    final rawDoctors = snapshot['doctors'];
-    final rawCertificates = snapshot['certificates'];
-    if (rawDoctors is! List || rawCertificates is! List) {
-      throw const FormatException('Ответ Signing Service не содержит массивы doctors и certificates.');
+    // CryptoPro enumeration is independent: a Signing Service failure or a
+    // missing Admin role must not prevent the Medialog roster from loading.
+    if (serverAddress != null && serverAddress.trim().isNotEmpty &&
+        thumbprint != null && thumbprint.trim().isNotEmpty) {
+      try {
+        final rows = await _client.fetchCryptoProCertificates(
+          serverAddress: serverAddress,
+          clientCertificateThumbprint: thumbprint,
+        );
+        cryptoProCertificates = rows
+            .map((row) => Map<String, Object?>.from(row))
+            .toList(growable: false);
+      } catch (error) {
+        warning = 'Врачи и назначения загружены из MEDIALOG, но список сертификатов CryptoPro получить не удалось: $error';
+      }
+    } else {
+      warning = 'Врачи и назначения загружены из MEDIALOG. Для сверки с CryptoPro настройте Signing Service и клиентский mTLS-сертификат.';
     }
-
-    final doctors = rawDoctors.map(_asRow).toList(growable: false);
-    final certificates = rawCertificates.map(_asRow).toList(growable: false);
 
     return DoctorRepository(_storage.database).applySnapshot(
-      doctors: doctors,
-      certificates: certificates,
-      cryptoCertificates: cryptoProCertificates.map((row) => Map<String, Object?>.from(row)).toList(growable: false),
+      doctors: snapshot.doctors,
+      certificates: snapshot.certificates,
+      cryptoCertificates: cryptoProCertificates,
+      warning: warning,
     );
   }
 
@@ -57,15 +63,6 @@ class MedialogSyncService {
       serverAddress: serverAddress,
       clientCertificateThumbprint: clientThumbprint,
       signerCertificateThumbprint: signerThumbprint,
-    );
-  }
-
-  Map<String, Object?> _asRow(Object? value) {
-    if (value is! Map) {
-      throw const FormatException('Строка снимка Медиалога имеет неверный формат.');
-    }
-    return value.map<String, Object?>(
-      (key, item) => MapEntry(key.toString(), item),
     );
   }
 }
