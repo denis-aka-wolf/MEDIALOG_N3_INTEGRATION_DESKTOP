@@ -1,0 +1,2 @@
+F:\Dart\MEDIALOG_N3_INTEGRATION_DESKTOP\build\windows\x64\runner\Release\Medialog.SqlBridge.pdb
+F:\Dart\MEDIALOG_N3_INTEGRATION_DESKTOP\build\windows\x64\runner\Release\Medialog.SqlBridge.exe

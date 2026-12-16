@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'local_storage_service.dart';
+import 'services/medialog_sql_client.dart';
+import 'services/medialog_sync_service.dart';
 
-/// Демонстрационный реестр сертификатов. Windows Certificate Store и
-/// криптопровайдеры не опрашиваются, закрытые ключи не читаются.
+/// Реестр сертификатов.
 class CertificatesPage extends StatefulWidget {
   const CertificatesPage({super.key});
 
@@ -10,8 +12,11 @@ class CertificatesPage extends StatefulWidget {
 }
 
 class _CertificatesPageState extends State<CertificatesPage> {
-  late final List<_Certificate> _items;
+  List<_Certificate> _items = [];
   final _search = TextEditingController();
+  bool _loading = true;
+  bool _syncing = false;
+  String? _loadError;
   final _scrollController = ScrollController();
   String _status = 'Все статусы';
   String _type = 'Все типы';
@@ -33,22 +38,124 @@ class _CertificatesPageState extends State<CertificatesPage> {
     'validTo': 'Действителен до',
     'remaining': 'Осталось',
     'state': 'Статус',
-    'registration': 'Регистрация',
+    'registration': 'Назначение в Медиалоге',
   };
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _items = [
-      _Certificate('CERT-0001', 'Иванов Иван Иванович', 'Врач-терапевт', 'УКЭП врача', 'УЦ АО «Такском»', '04A8 7F21 9C30 11D2', 'A8F3 71C2 90BD 4E11 7A62 09CC 18D0 5A31', 'HDIMAGE\\IvanovContainer', now.subtract(const Duration(days: 55)), now.add(const Duration(days: 310)), true),
-      _Certificate('CERT-0002', 'Сидорова Анна Викторовна', 'Врач-кардиолог', 'УКЭП врача', 'УЦ ООО «Калуга Астрал»', '03D1 44A9 82B0 7C10', '5D19 0A7E 3F42 C8B1 6E90 4A11 29BC 70D3', 'HDIMAGE\\SidorovaContainer', now.subtract(const Duration(days: 345)), now.add(const Duration(days: 18)), true),
-      _Certificate('CERT-0003', 'ГБУЗ «Городская поликлиника № 12»', 'Медицинская организация', 'УКЭП медицинской организации', 'УЦ ФКУ «Налог-Сервис» ФНС России', '71C0 2E19 A4B5 8D60', '91B2 6E44 7A03 C8F1 0D55 9A2B 6C31 E870', 'Windows\\MY', now.subtract(const Duration(days: 120)), now.add(const Duration(days: 9)), true),
-      _Certificate('CERT-0004', 'Смирнов Алексей Олегович', 'Врач-рентгенолог', 'УКЭП врача', 'УЦ ООО «Калуга Астрал»', 'A012 8D77 3F91 44C2', 'C2B7 11F9 40D3 8A62 19EF 3C20 8B11 0A5D', 'HDIMAGE\\SmirnovContainer', now.subtract(const Duration(days: 35)), now.add(const Duration(days: 330)), false),
-      _Certificate('CERT-0005', 'Петров Пётр Сергеевич', 'Врач-хирург', 'УКЭП врача', 'УЦ АО «Такском»', '8B71 2F09 5A34 C611', '2A71 C0F9 5D34 B811 9A62 41EF 7C30 D509', 'Не определён', now.subtract(const Duration(days: 420)), now.subtract(const Duration(days: 12)), true),
-      _Certificate('CERT-0006', 'Медицинская информационная система', 'Системная интеграция', 'Служебный сертификат', 'Тестовый удостоверяющий центр', 'DEMO 2026 0019', 'DEMO 7C11 A290 45F0 0000 0000 0000 0006', 'Локальное хранилище (демо)', now.subtract(const Duration(days: 20)), now.add(const Duration(days: 540)), true),
-      _Certificate('CERT-0007', 'Орлов Николай Сергеевич', 'Врач-невролог', 'УКЭП врача', 'Тестовый удостоверяющий центр', 'DEMO REVOKED 2026', 'DEMO 0000 0000 0000 0000 0000 0000 0007', 'Не определён', now.subtract(const Duration(days: 90)), now.add(const Duration(days: 275)), true, revoked: true),
-    ];
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _loadCertificates();
+    if (!mounted) return;
+    try {
+      final settings = await MedialogSqlClient.loadSavedSettings();
+      if (settings != null) await _synchronize(showMessage: false);
+    } catch (error) {
+      if (mounted) setState(() => _loadError = error.toString());
+    }
+  }
+
+  Future<void> _loadCertificates() async {
+    if (mounted) setState(() { _loading = true; _loadError = null; });
+    try {
+      final rows = await LocalStorageService.instance.database.rawQuery('''
+        SELECT cc.*,
+          COALESCE(
+            (SELECT COALESCE(dc.fio, dc.owner, d.surname_io,
+              TRIM(COALESCE(d.nom, '') || ' ' || COALESCE(d.prenom, '')))
+             FROM doctor_certificates dc
+             LEFT JOIN doctors d ON d.medecins_id = dc.doctor_id
+             WHERE REPLACE(REPLACE(REPLACE(UPPER(COALESCE(dc.certificate, '')), ' ', ''), ':', ''), '-', '')
+               IN (
+                 REPLACE(REPLACE(REPLACE(UPPER(COALESCE(cc.serial_number, '')), ' ', ''), ':', ''), '-', ''),
+                 REPLACE(REPLACE(REPLACE(UPPER(COALESCE(cc.thumbprint, '')), ' ', ''), ':', ''), '-', '')
+               )
+             ORDER BY dc.active DESC, dc.source_present DESC
+             LIMIT 1),
+            cc.subject
+          ) AS display_owner,
+          (SELECT d.specialisation
+           FROM doctor_certificates dc
+           LEFT JOIN doctors d ON d.medecins_id = dc.doctor_id
+           WHERE REPLACE(REPLACE(REPLACE(UPPER(COALESCE(dc.certificate, '')), ' ', ''), ':', ''), '-', '')
+             IN (
+               REPLACE(REPLACE(REPLACE(UPPER(COALESCE(cc.serial_number, '')), ' ', ''), ':', ''), '-', ''),
+               REPLACE(REPLACE(REPLACE(UPPER(COALESCE(cc.thumbprint, '')), ' ', ''), ':', ''), '-', '')
+             )
+           ORDER BY dc.active DESC, dc.source_present DESC
+           LIMIT 1) AS display_position,
+          CASE WHEN EXISTS (
+            SELECT 1 FROM doctor_certificates dc
+            WHERE REPLACE(REPLACE(REPLACE(UPPER(COALESCE(dc.certificate, '')), ' ', ''), ':', ''), '-', '')
+              IN (
+                REPLACE(REPLACE(REPLACE(UPPER(COALESCE(cc.serial_number, '')), ' ', ''), ':', ''), '-', ''),
+                REPLACE(REPLACE(REPLACE(UPPER(COALESCE(cc.thumbprint, '')), ' ', ''), ':', ''), '-', '')
+              )
+              AND dc.active = 1 AND dc.source_present = 1
+          ) THEN 1 ELSE 0 END AS assigned
+        FROM crypto_certificates cc
+        WHERE cc.source_present = 1
+        ORDER BY cc.valid_to ASC, cc.subject COLLATE NOCASE
+      ''');
+      final items = rows.map(_certificateFromRow).toList(growable: false);
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _checkedAt = DateTime.now();
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _loadError = error.toString(); _loading = false; });
+    }
+  }
+
+  _Certificate _certificateFromRow(Map<String, Object?> row) {
+    DateTime? parseDate(Object? value) {
+      if (value == null) return null;
+      return DateTime.tryParse(value.toString());
+    }
+    final assigned = (row['assigned'] as num? ?? 0) == 1;
+    final thumbprint = row['thumbprint']?.toString() ?? '';
+    final ownerValue = row['display_owner']?.toString().trim();
+    return _Certificate(
+      thumbprint,
+      ownerValue == null || ownerValue.isEmpty ? 'Владелец не определён' : ownerValue,
+      row['display_position']?.toString() ?? 'Не указано',
+      assigned ? 'УКЭП врача' : 'Сертификат CryptoPro',
+      row['issuer']?.toString() ?? 'Не указан',
+      row['serial_number']?.toString() ?? 'Не указан',
+      thumbprint,
+      row['container_name']?.toString() ?? 'Не предоставлен',
+      parseDate(row['valid_from']),
+      parseDate(row['valid_to']),
+      assigned,
+      revoked: (row['revoked'] as num?) == 1,
+    );
+  }
+
+  Future<void> _synchronize({bool showMessage = true}) async {
+    if (_syncing) return;
+    setState(() { _syncing = true; _loadError = null; });
+    try {
+      final result = await MedialogSyncService().synchronize();
+      await _loadCertificates();
+      if (!mounted) return;
+      if (showMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+            'Обновлено: врачей ${result.doctorsReceived}, назначений ${result.certificatesReceived}, сертификатов CryptoPro ${result.cryptoCertificatesReceived}.${result.warning == null ? '' : ' ${result.warning}'}',
+          ),
+        ));
+      }
+    } catch (error) {
+      if (mounted) setState(() => _loadError = error.toString());
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
   }
 
   @override
@@ -94,7 +201,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
                   _Metric(w, 'Действуют', '$active', 'Срок более 30 дней', const Color(0xFF23845B), Icons.verified_outlined),
                   _Metric(w, 'Истекают', '$expiring', 'Осталось не более 30 дней', const Color(0xFFD18A19), Icons.schedule_outlined),
                   _Metric(w, 'Истекли', '$expired', 'Требуется перевыпуск', const Color(0xFFC44545), Icons.gpp_bad_outlined),
-                  _Metric(w, 'Не зарегистрированы', '$pending', 'Нужна проверка привязки', const Color(0xFF477AA5), Icons.pending_actions_outlined),
+                  _Metric(w, 'Не указан срок', '$pending', 'Нужно проверить данные сертификата', const Color(0xFF477AA5), Icons.pending_actions_outlined),
                 ]);
               }),
               const SizedBox(height: 18),
@@ -118,13 +225,16 @@ class _CertificatesPageState extends State<CertificatesPage> {
       const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Управление ЭЦП и сертификатами', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Color(0xFF1B2D40))),
         SizedBox(height: 5),
-        Text('Реестр сертификатов сотрудников и медицинской организации, контроль сроков действия', style: TextStyle(fontSize: 12, color: Color(0xFF748396))),
+        Text('Реестр сертификатов CryptoPro и назначений Медиалога, контроль сроков действия', style: TextStyle(fontSize: 12, color: Color(0xFF748396))),
       ]),
       OutlinedButton.icon(onPressed: _showImportInfo, icon: const Icon(Icons.add_circle_outline, size: 18), label: const Text('Добавить сертификат')),
-      FilledButton.icon(onPressed: () {
-        setState(() => _checkedAt = DateTime.now());
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Демонстрационные сроки пересчитаны. Хранилища сертификатов не опрашивались.')));
-      }, icon: const Icon(Icons.fact_check_outlined, size: 18), label: const Text('Проверить сроки')),
+      FilledButton.icon(
+        onPressed: _loading || _syncing ? null : () => _synchronize(),
+        icon: _syncing
+            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.sync, size: 18),
+        label: const Text('Обновить из источников'),
+      ),
     ],
   );
 
@@ -157,20 +267,24 @@ class _CertificatesPageState extends State<CertificatesPage> {
             )),
             SizedBox(width: compact ? c.maxWidth : 250, child: DropdownButtonFormField<String>(
               initialValue: _type, isExpanded: true, decoration: const InputDecoration(isDense: true, labelText: 'Тип сертификата'),
-              items: ['Все типы', 'УКЭП врача', 'УКЭП медицинской организации', 'Служебный сертификат'].map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(),
+              items: ['Все типы', 'УКЭП врача', 'Сертификат CryptoPro'].map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _type = v ?? 'Все типы'),
             )),
           ]);
         }),
         const SizedBox(height: 12),
         const Divider(height: 1),
-        if (rows.isEmpty)
+        if (_loading)
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+        else if (_loadError != null)
+          Padding(padding: const EdgeInsets.all(18), child: SelectableText('Не удалось загрузить сертификаты: $_loadError'))
+        else if (rows.isEmpty)
           const Padding(padding: EdgeInsets.all(28), child: Center(child: Column(children: [
             Icon(Icons.search_off, size: 34, color: Color(0xFF98A2B3)),
             SizedBox(height: 8),
             Text('Сертификаты не найдены', style: TextStyle(fontWeight: FontWeight.w700)),
             SizedBox(height: 4),
-            Text('Измените запрос или параметры фильтрации', style: TextStyle(fontSize: 11, color: Color(0xFF7B8998))),
+            Text('Настройте Signing Service и выполните обновление из источников', style: TextStyle(fontSize: 11, color: Color(0xFF7B8998))),
           ])))
         else
           _certificateTable(rows),
@@ -322,7 +436,7 @@ class _CertificatesPageState extends State<CertificatesPage> {
         return Text(certificate.issuer, maxLines: 2, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 10));
       case 'validTo':
-        return Text(_date(certificate.to), style: const TextStyle(fontSize: 10));
+        return Text(_dateOrUnknown(certificate.to), style: const TextStyle(fontSize: 10));
       case 'remaining':
         return Text(_remaining(certificate.daysLeft),
           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _remainingColor(certificate)));
@@ -341,17 +455,17 @@ class _CertificatesPageState extends State<CertificatesPage> {
       Row(children: [Icon(Icons.security_outlined, size: 19, color: Color(0xFF477AA5)), SizedBox(width: 8), Text('Контроль безопасности', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))]),
       SizedBox(height: 12),
       _InfoRow(title: 'Закрытые ключи', value: 'Не извлекаются и не хранятся приложением', icon: Icons.key_off_outlined),
-      _InfoRow(title: 'Хранилище сертификатов', value: 'Не подключено. Данные на экране демонстрационные', icon: Icons.storage_outlined),
-      _InfoRow(title: 'Криптопровайдер', value: 'CryptoPro CSP не подключён', icon: Icons.enhanced_encryption_outlined),
-      _InfoRow(title: 'Проверка отзыва', value: 'CRL / OCSP не выполняется', icon: Icons.fact_check_outlined),
+      _InfoRow(title: 'Источник сертификатов', value: 'Signing Service / CryptoPro Bridge', icon: Icons.storage_outlined),
+      _InfoRow(title: 'Закрытый ключ', value: 'Не извлекается приложением; доступ проверяется сервисом', icon: Icons.enhanced_encryption_outlined),
+      _InfoRow(title: 'Статус отзыва', value: 'Сервис пока не передаёт подтверждённый статус (revoked = NULL)', icon: Icons.fact_check_outlined),
       SizedBox(height: 8),
-      Text('Для промышленной эксплуатации потребуется интеграция с Windows Certificate Store и CryptoPro CSP, проверка цепочки доверия, срока действия и статуса отзыва сертификата, а также разграничение доступа к операциям.', style: TextStyle(fontSize: 11, height: 1.45, color: Color(0xFF68798B))),
+      Text('Инвентаризация загружается с Signing Service. Приложение не извлекает закрытые ключи. Фактическая доступность ключа и возможность подписания проверяются отдельной серверной диагностической операцией.', style: TextStyle(fontSize: 11, height: 1.45, color: Color(0xFF68798B))),
     ]),
   ));
 
   void _showImportInfo() => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
     title: const Text('Добавление сертификата'),
-    content: const Text('В рабочей версии здесь будет выбор сертификата из Windows Certificate Store или файла .cer с последующим разбором его полей и проверкой цепочки доверия.\n\nСейчас импорт отключён: приложение не читает хранилища Windows, не устанавливает сертификаты и не получает доступ к закрытым ключам.'),
+    content: const Text('Добавление сертификатов выполняется через настроенный сервис подписания. Локальная установка сертификатов и экспорт закрытых ключей приложением не выполняются.'),
     actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть'))],
   ));
 
@@ -367,25 +481,25 @@ class _CertificatesPageState extends State<CertificatesPage> {
           const Divider(height: 26),
           _DetailRow('Тип сертификата', c.type),
           _DetailRow('Должность / назначение', c.position),
-          const _DetailRow('Медицинская организация', 'ГБУЗ «Городская поликлиника № 12»'),
+          const _DetailRow('Медицинская организация', 'Определяется по данным Медиалога при наличии назначения'),
           _DetailRow('Удостоверяющий центр', c.issuer),
           _DetailRow('Серийный номер', c.serial),
-          _DetailRow('Отпечаток сертификата (демо)', c.thumbprint),
+          _DetailRow('Отпечаток сертификата', c.thumbprint),
           _DetailRow('Контейнер / хранилище', c.container),
-          _DetailRow('Действителен с', _date(c.from)),
-          _DetailRow('Действителен до', _date(c.to)),
+          _DetailRow('Действителен с', _dateOrUnknown(c.from)),
+          _DetailRow('Действителен до', _dateOrUnknown(c.to)),
           _DetailRow('Остаток срока', _remaining(c.daysLeft)),
-          _DetailRow('Регистрация', c.registered ? 'Зарегистрирован (демо)' : 'Ожидает регистрации (демо)'),
+          _DetailRow('Регистрация', c.registered ? 'Зарегистрирован' : 'Ожидает регистрации'),
           const Divider(height: 26),
           const Text('Доступные действия', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Проверка сертификата', 'В рабочей версии будет выполнена криптографическая проверка сертификата, цепочки доверия и статуса отзыва через CRL / OCSP. Сейчас отображаются только демонстрационные атрибуты.'); }, icon: const Icon(Icons.verified_outlined, size: 17), label: const Text('Проверить')),
+            OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Проверка сертификата', 'В рабочей версии будет выполнена криптографическая проверка сертификата, цепочки доверия и статуса отзыва через CRL / OCSP. '); }, icon: const Icon(Icons.verified_outlined, size: 17), label: const Text('Проверить')),
             OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Перевыпуск сертификата', 'Перевыпуск выполняется в удостоверяющем центре. Приложение сможет контролировать сроки, фиксировать новый сертификат и связывать его с владельцем после подключения соответствующего процесса.'); }, icon: const Icon(Icons.autorenew, size: 17), label: const Text('Перевыпустить')),
             OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); _showActionInfo('Регистрация сертификата', 'Регистрация сертификата в информационных системах пока не выполняется. Для этого потребуется согласовать целевой API и правила привязки сертификата к сотруднику.'); }, icon: const Icon(Icons.app_registration, size: 17), label: const Text('Регистрация')),
           ]),
           const SizedBox(height: 12),
-          const Text('Карточка содержит тестовые данные. Она не подтверждает наличие сертификата или доступность закрытого ключа.', style: TextStyle(fontSize: 10, color: Color(0xFF9A6700), height: 1.4)),
+          const Text('Данные сертификата отображаются после получения от сервиса подписания.', style: TextStyle(fontSize: 10, color: Color(0xFF9A6700), height: 1.4)),
         ],
       )),
     ),
@@ -404,7 +518,7 @@ extension on _CertificateState {
     _CertificateState.active => 'Действует',
     _CertificateState.expiring => 'Истекает скоро',
     _CertificateState.expired => 'Истёк',
-    _CertificateState.pending => 'Не зарегистрирован',
+    _CertificateState.pending => 'Срок не указан',
     _CertificateState.revoked => 'Отозван',
   };
   Color get color => switch (this) {
@@ -422,17 +536,18 @@ extension on _CertificateState {
 }
 
 class _Certificate {
-  _Certificate(this.id, this.owner, this.position, this.type, this.issuer, this.serial, this.thumbprint, this.container, this.from, this.to, this.registered, {this.revoked = false});
+  _Certificate(this.id, this.owner, this.position, this.type, this.issuer, this.serial, this.thumbprint, this.container, this.from, this.to, this.registered, {required this.revoked});
   final String id, owner, position, type, issuer, serial, thumbprint, container;
-  final DateTime from, to;
+  final DateTime? from, to;
   final bool registered;
   final bool revoked;
-  int get daysLeft => to.difference(DateTime.now()).inDays;
+  int? get daysLeft => to?.difference(DateTime.now()).inDays;
   _CertificateState get state {
     if (revoked) return _CertificateState.revoked;
-    if (daysLeft < 0) return _CertificateState.expired;
-    if (daysLeft <= 30) return _CertificateState.expiring;
-    if (!registered) return _CertificateState.pending;
+    final remaining = daysLeft;
+    if (remaining == null) return _CertificateState.pending;
+    if (remaining < 0) return _CertificateState.expired;
+    if (remaining <= 30) return _CertificateState.expiring;
     return _CertificateState.active;
   }
 }
@@ -499,7 +614,7 @@ class _RegistrationBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
     decoration: BoxDecoration(color: registered ? const Color(0xFFE8F7EF) : const Color(0xFFEAF2FF), borderRadius: BorderRadius.circular(20)),
-    child: Text(registered ? 'Зарегистрирован' : 'Ожидает', style: TextStyle(color: registered ? const Color(0xFF18794E) : const Color(0xFF175CD3), fontSize: 10, fontWeight: FontWeight.w600)),
+    child: Text(registered ? 'Назначен' : 'Не назначен', style: TextStyle(color: registered ? const Color(0xFF18794E) : const Color(0xFF175CD3), fontSize: 10, fontWeight: FontWeight.w600)),
   );
 }
 
@@ -531,8 +646,10 @@ class _InfoRow extends StatelessWidget {
 }
 
 String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+String _dateOrUnknown(DateTime? d) => d == null ? 'Не указано' : _date(d);
 String _dateTime(DateTime d) => '${_date(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-String _remaining(int days) {
+String _remaining(int? days) {
+  if (days == null) return 'Срок не указан';
   if (days < 0) return 'Истёк ${days.abs()} дн. назад';
   if (days == 0) return 'Истекает сегодня';
   if (days == 1) return '1 день';
@@ -541,5 +658,6 @@ String _remaining(int days) {
 Color _remainingColor(_Certificate c) {
   if (c.state == _CertificateState.expired || c.state == _CertificateState.revoked) return const Color(0xFFB42318);
   if (c.state == _CertificateState.expiring) return const Color(0xFF9A6700);
+  if (c.daysLeft == null) return const Color(0xFF718096);
   return const Color(0xFF18794E);
 }

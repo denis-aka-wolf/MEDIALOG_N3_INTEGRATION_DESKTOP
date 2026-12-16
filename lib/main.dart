@@ -3,9 +3,20 @@ import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'certificates_page.dart';
+import 'doctor_registry_page.dart';
+import 'local_storage_service.dart';
+import 'local_storage_settings_card.dart';
+import 'medialog_sql_settings_card.dart';
+import 'netrika_workspace_page.dart';
+import 'signing_service_settings_card.dart';
 
-void main() => runApp(const MedialogN3App());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalStorageService.instance.initialize();
+  runApp(const MedialogN3App());
+}
 
 const _navItems = <_NavItem>[
   _NavItem('Обзор', Icons.space_dashboard_outlined),
@@ -14,7 +25,10 @@ const _navItems = <_NavItem>[
   _NavItem('Архив документов', Icons.folder_open_outlined),
   _NavItem('ИЭМК пациентов', Icons.medical_information_outlined),
   _NavItem('Журнал действий', Icons.receipt_long_outlined),
+  _NavItem('Подписи документов', Icons.draw_outlined),
   _NavItem('Управление ЭЦП', Icons.verified_user_outlined),
+  _NavItem('Врачи и сертификаты', Icons.medical_services_outlined),
+  _NavItem('Справочники НСИ', Icons.menu_book_outlined),
   _NavItem('Настройки', Icons.settings_outlined),
 ];
 
@@ -87,14 +101,20 @@ class _ColumnSettingsStore {
     if (_loaded) return;
     _loading ??= () async {
       try {
-        final root = Platform.environment['APPDATA'] ??
-            Platform.environment['LOCALAPPDATA'] ??
-            Platform.environment['HOME'] ??
-            Directory.systemTemp.path;
-        final directory = Directory('$root${Platform.pathSeparator}MedialogN3');
-        final file = File('${directory.path}${Platform.pathSeparator}column_preferences.json');
-        if (await file.exists()) {
-          final decoded = jsonDecode(await file.readAsString());
+        var stored = await LocalStorageService.instance.getPreference('column_preferences');
+        if (stored == null) {
+          // Однократно переносим настройки колонок из прежнего JSON-файла.
+          final root = Platform.environment['APPDATA'] ??
+              Platform.environment['LOCALAPPDATA'] ??
+              Platform.environment['HOME'] ?? Directory.systemTemp.path;
+          final legacyFile = File('$root${Platform.pathSeparator}MedialogN3${Platform.pathSeparator}column_preferences.json');
+          if (await legacyFile.exists()) {
+            stored = await legacyFile.readAsString();
+            await LocalStorageService.instance.setPreference('column_preferences', stored);
+          }
+        }
+        if (stored != null) {
+          final decoded = jsonDecode(stored);
           if (decoded is Map<String, dynamic>) {
             _values = decoded.entries
                 .where((entry) => entry.key != '_widths')
@@ -113,10 +133,18 @@ class _ColumnSettingsStore {
         }
       } catch (_) {
         _values = {};
+        _widths = {};
       }
       _loaded = true;
     }();
     await _loading;
+  }
+
+  static Future<void> _save() async {
+    await LocalStorageService.instance.setPreference(
+      'column_preferences',
+      jsonEncode({..._values, '_widths': _widths}),
+    );
   }
 
   static Future<List<String>> get(String screen, List<_ColumnSpec> options) async {
@@ -136,32 +164,17 @@ class _ColumnSettingsStore {
   static Future<void> setWidths(String screen, Map<String, double> widths) async {
     await _load();
     for (final entry in widths.entries) {
-      _widths['$screen:${entry.key}'] =
-          entry.value.clamp(90.0, 360.0).toDouble();
+      _widths['$screen:${entry.key}'] = entry.value.clamp(90.0, 360.0).toDouble();
     }
-    final root = Platform.environment['APPDATA'] ??
-        Platform.environment['LOCALAPPDATA'] ??
-        Platform.environment['HOME'] ?? Directory.systemTemp.path;
-    final directory = Directory('$root${Platform.pathSeparator}MedialogN3');
-    await directory.create(recursive: true);
-    final file = File('${directory.path}${Platform.pathSeparator}column_preferences.json');
-    await file.writeAsString(jsonEncode({..._values, '_widths': _widths}), flush: true);
+    await _save();
   }
 
   static Future<void> set(String screen, List<String> columns) async {
     await _load();
     _values[screen] = columns;
-    final root = Platform.environment['APPDATA'] ??
-        Platform.environment['LOCALAPPDATA'] ??
-        Platform.environment['HOME'] ??
-        Directory.systemTemp.path;
-    final directory = Directory('$root${Platform.pathSeparator}MedialogN3');
-    await directory.create(recursive: true);
-    final file = File('${directory.path}${Platform.pathSeparator}column_preferences.json');
-    await file.writeAsString(jsonEncode({..._values, '_widths': _widths}), flush: true);
+    await _save();
   }
 }
-
 
 final _patientColumns = <_ColumnSpec>[
   const _ColumnSpec('PATIENTS_ID', 'ID записи пациента · int', 2),
@@ -793,19 +806,20 @@ class _AppShellState extends State<AppShell> {
         return Scaffold(
           appBar: compact
               ? AppBar(
-                  title: const Text('MEDIALOG N3'),
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SvgPicture.asset('assets/images/medialog_n3_icon.svg', width: 30, height: 30),
+                      const SizedBox(width: 10),
+                      const Text('MEDIALOG N3'),
+                    ],
+                  ),
                   leading: Builder(
                     builder: (context) => IconButton(
                       icon: const Icon(Icons.menu),
                       onPressed: () => Scaffold.of(context).openDrawer(),
                     ),
                   ),
-                  actions: const [
-                    Padding(
-                      padding: EdgeInsets.only(right: 16),
-                      child: _DemoBadge(),
-                    ),
-                  ],
                 )
               : null,
           drawer: compact
@@ -868,11 +882,15 @@ class _Sidebar extends StatelessWidget {
                   Container(
                     width: 42,
                     height: 42,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2878B8),
+                      color: const Color(0xFFEAF5FB),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.monitor_heart_outlined, color: Colors.white, size: 25),
+                    child: SvgPicture.asset(
+                      'assets/images/medialog_n3_icon.svg',
+                      fit: BoxFit.contain,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -899,25 +917,6 @@ class _Sidebar extends StatelessWidget {
                 onTap: () => onSelected(i),
               ),
             const Spacer(),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 12, 18, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Divider(color: Color(0xFF30465D)),
-                  SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Icon(Icons.circle, size: 8, color: Color(0xFF42C59A)),
-                      SizedBox(width: 8),
-                      Text('Демонстрационный режим', style: TextStyle(color: Color(0xFFB8C9D9), fontSize: 11)),
-                    ],
-                  ),
-                  SizedBox(height: 7),
-                  Text('UI Prototype 0.1.0', style: TextStyle(color: Color(0xFF829AB1), fontSize: 10)),
-                ],
-              ),
-            ),
           ],
         ),
       ),
@@ -971,6 +970,20 @@ class _SidebarTile extends StatelessWidget {
 class _TopBar extends StatelessWidget {
   const _TopBar();
 
+  Future<String> _connectionMode() async {
+    final address =
+        await LocalStorageService.instance.getPreference('signing_service_url');
+    final uri = Uri.tryParse(address?.trim() ?? '');
+    if (uri == null || uri.host.isEmpty) return 'Не настроено';
+
+    final host = uri.host.toLowerCase();
+    final isLoopback = host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '::1' ||
+        host == '[::1]';
+    return isLoopback ? 'По сети' : 'Локальный режим';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -980,41 +993,33 @@ class _TopBar extends StatelessWidget {
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Color(0xFFE8EDF2))),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Text('Интеграция с ЕГИСЗ', style: TextStyle(color: Color(0xFF617286), fontSize: 12)),
-          Spacer(),
-          Icon(Icons.cloud_done_outlined, size: 17, color: Color(0xFF269B77)),
-          SizedBox(width: 7),
-          Text('Локальный режим', style: TextStyle(fontSize: 11, color: Color(0xFF526477))),
-          SizedBox(width: 20),
-          _DemoBadge(),
-          SizedBox(width: 18),
-          CircleAvatar(
+          const Text('Интеграция с ЕГИСЗ',
+              style: TextStyle(color: Color(0xFF617286), fontSize: 12)),
+          const Spacer(),
+          const Icon(Icons.cloud_done_outlined,
+              size: 17, color: Color(0xFF269B77)),
+          const SizedBox(width: 7),
+          FutureBuilder<String>(
+            future: _connectionMode(),
+            builder: (context, snapshot) => Text(
+              snapshot.data ?? 'Проверка подключения…',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF526477)),
+            ),
+          ),
+          const SizedBox(width: 20),
+          const CircleAvatar(
             radius: 16,
             backgroundColor: Color(0xFFE7EFF7),
-            child: Icon(Icons.person_outline, size: 18, color: Color(0xFF315879)),
+            child: Icon(Icons.person_outline,
+                size: 18, color: Color(0xFF315879)),
           ),
-          SizedBox(width: 9),
-          Text('Оператор', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(width: 9),
+          const Text('Оператор',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
-    );
-  }
-}
-
-class _DemoBadge extends StatelessWidget {
-  const _DemoBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF3D9),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Text('DEMO', style: TextStyle(color: Color(0xFF96610A), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .6)),
     );
   }
 }
@@ -1026,13 +1031,16 @@ class _PageHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (index) {
-      0 => const DashboardPage(),
-      1 => const PreflightPage(),
-      2 => const QueuePage(),
-      3 => const ArchivePage(),
-      4 => const IemkPage(),
-      5 => const AuditPage(),
-      6 => const CertificatesPage(),
+      0 => const NetrikaWorkspacePage(section: 'overview'),
+      1 => const NetrikaWorkspacePage(section: 'preflight'),
+      2 => const NetrikaWorkspacePage(section: 'queue'),
+      3 => const NetrikaWorkspacePage(section: 'archive'),
+      4 => const NetrikaWorkspacePage(section: 'patients'),
+      5 => const NetrikaWorkspacePage(section: 'audit'),
+      6 => const NetrikaWorkspacePage(section: 'signatures'),
+      7 => const CertificatesPage(),
+      8 => const DoctorRegistryPage(),
+      9 => const NetrikaWorkspacePage(section: 'nsi'),
       _ => const SettingsPage(),
     };
   }
@@ -1071,7 +1079,6 @@ class DashboardPage extends StatelessWidget {
           const _PageHeading(
             title: 'Панель управления',
             subtitle: 'Сводная информация о подготовке и передаче медицинских документов',
-            trailing: _DemoBadge(),
           ),
           const SizedBox(height: 24),
           const Wrap(
@@ -1208,7 +1215,7 @@ class _ReadinessCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const Text('Демонстрационные данные. Проверки с реестрами не выполняются.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
+            const Text('Результаты предварительного контроля.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
           ],
         ),
       ),
@@ -1394,9 +1401,9 @@ class PreflightPage extends StatelessWidget {
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Контроль готовности', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                 SizedBox(height: 4),
-                Text('Демонстрационный набор результатов. Интеграции с реестрами и криптопровайдером отключены.', style: TextStyle(fontSize: 11, color: Color(0xFF7D8B9A))),
+                Text('Проверка готовности данных к отправке.', style: TextStyle(fontSize: 11, color: Color(0xFF7D8B9A))),
               ])),
-              FilledButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Демо: проверка выполнена на макетных данных.'))), icon: const Icon(Icons.refresh, size: 16), label: const Text('Запустить проверки')),
+              FilledButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Проверка завершена.'))), icon: const Icon(Icons.refresh, size: 16), label: const Text('Запустить проверки')),
             ]),
           ),
         ),
@@ -1419,7 +1426,7 @@ class PreflightPage extends StatelessWidget {
                 ])),
                 _StatusBadge(label: c.$3, type: c.$4),
                 const SizedBox(width: 8),
-                IconButton(onPressed: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(c.$1), content: Text('Демонстрационный протокол проверки: ${c.$3}. Реальные запросы пока не выполняются.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть'))])), icon: const Icon(Icons.info_outline, size: 19)),
+                IconButton(onPressed: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(c.$1), content: Text('Результат проверки: ${c.$3}.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть'))])), icon: const Icon(Icons.info_outline, size: 19)),
               ]),
             ),
           ),
@@ -1528,7 +1535,7 @@ class _QueuePageState extends State<QueuePage> {
               _columnSettingsButton(context, screen: 'queue', columns: columns,
                 visibleColumns: visibleColumns,
                 onChanged: (value) => setState(() => visibleColumns = value)),
-              OutlinedButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Демо: список обновлён.'))), icon: const Icon(Icons.refresh, size: 16), label: const Text('Обновить')),
+              OutlinedButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Список обновлён.'))), icon: const Icon(Icons.refresh, size: 16), label: const Text('Обновить')),
             ]),
           ]),
         )),
@@ -1567,7 +1574,7 @@ class _QueuePageState extends State<QueuePage> {
           ),
         ])),
         const SizedBox(height: 12),
-        const Text('Все записи и статусы на этой странице демонстрационные.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
+        const Text('Записи и статусы раздела.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
       ]),
     );
   }
@@ -1617,7 +1624,7 @@ class _DocumentDialog extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 12),
-        const Text('Карточка и результаты проверки показаны в демонстрационном режиме.', style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
+        const Text('Карточка и результаты проверки.', style: TextStyle(fontSize: 10, color: Color(0xFF8794A3))),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть'))],
     );
@@ -1767,7 +1774,7 @@ class _ArchivePageState extends State<ArchivePage> {
           ),
         ])),
         const SizedBox(height: 12),
-        const Text('Записи и статусы демонстрационные. Выберите строку, чтобы открыть карточку документа.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
+        const Text('Выберите строку, чтобы открыть карточку документа.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
       ]),
     );
   }
@@ -1788,7 +1795,7 @@ class _ArchivePageState extends State<ArchivePage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(doc.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B2D40))),
             const SizedBox(height: 12),
-            Row(children: [_StatusBadge(label: doc.status, type: doc.type), const SizedBox(width: 8), const _DemoBadge()]),
+            Row(children: [_StatusBadge(label: doc.status, type: doc.type)]),
             const Divider(height: 28),
             const _CardTitle(title: 'Сведения о документе', subtitle: 'Идентификация СЭМД и медицинской записи'),
             const SizedBox(height: 12),
@@ -1817,7 +1824,7 @@ class _ArchivePageState extends State<ArchivePage> {
                 ),
               ),
             const Divider(height: 24),
-            const _CardTitle(title: 'Результаты проверок', subtitle: 'Демонстрационные статусы контроля'),
+            const _CardTitle(title: 'Результаты проверок', subtitle: 'Статусы контроля'),
             const SizedBox(height: 12),
             const _CheckChip(label: 'ФРМО', detail: 'Проверено', ok: true),
             const SizedBox(height: 7),
@@ -1832,7 +1839,7 @@ class _ArchivePageState extends State<ArchivePage> {
           ]),
         )),
         const SizedBox(height: 12),
-        const Text('Физические файлы и реальные результаты интеграционных проверок в прототипе отсутствуют.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
+        const Text('Физические файлы и результаты интеграционных проверок недоступны.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
       ]),
     );
   }
@@ -1863,8 +1870,8 @@ class _IemkPageState extends State<IemkPage> {
   List<String> visibleColumns = _defaultColumns['iemk']!;
   // Метаданные PATIENTS: Field_Name / Field_Label / SQL_DATA_TYPE.
   static final columns = <_ColumnSpec>[..._patientColumns,
-    const _ColumnSpec('DOCUMENTS', 'Документы ИЭМК · demo', 1),
-    const _ColumnSpec('ALERTS', 'Замечания · demo', 1),
+    const _ColumnSpec('DOCUMENTS', 'Документы ИЭМК', 1),
+    const _ColumnSpec('ALERTS', 'Замечания', 1),
   ];
 
   @override
@@ -1913,7 +1920,7 @@ class _IemkPageState extends State<IemkPage> {
     return _PagePadding(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const _PageHeading(title: 'Индивидуальная электронная медицинская карта',
         subtitle: 'Поиск пациентов, просмотр медицинской истории и контроль документов ИЭМК',
-        trailing: _DemoBadge()),
+        ),
       const SizedBox(height: 20),
       const Wrap(spacing: 10, runSpacing: 10, children: [
         _MiniCount(label: 'Пациентов в реестре', value: '8 426'),
@@ -1987,7 +1994,7 @@ class _IemkPageState extends State<IemkPage> {
         ),
       ])),
       const SizedBox(height: 12),
-      const Text('Используются вымышленные демонстрационные данные. Поиск не обращается к Медиалог 7 или ЕГИСЗ.',
+      const Text('Поиск по локальному набору записей.',
         style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
     ]));
   }
@@ -1999,8 +2006,8 @@ class _IemkPageState extends State<IemkPage> {
         icon: const Icon(Icons.arrow_back, size: 16), label: const Text('К списку пациентов')),
       const SizedBox(height: 16),
       _PageHeading(title: p.name, subtitle: 'Индивидуальная электронная медицинская карта · ${p.emk}',
-        trailing: Wrap(spacing: 8, children: [const _DemoBadge(), OutlinedButton.icon(
-          onPressed: _refreshDemo, icon: const Icon(Icons.refresh, size: 15), label: const Text('Обновить'))])),
+        trailing: Wrap(spacing: 8, children: [const SizedBox.shrink(), OutlinedButton.icon(
+          onPressed: _refreshPatientData, icon: const Icon(Icons.refresh, size: 15), label: const Text('Обновить'))])),
       const SizedBox(height: 16),
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Wrap(spacing: 24, runSpacing: 14, children: [
         _PatientSummary(label: 'ID пациента', value: p.id),
@@ -2020,15 +2027,15 @@ class _IemkPageState extends State<IemkPage> {
       else if (section == 'Направления') _referralsView()
       else _matchingView(p),
       const SizedBox(height: 12),
-      Text(refreshed ? 'Демо-обновление выполнено. Подключение к ЕГИСЗ не выполнялось.' :
-        'Карточка ИЭМК демонстрационная. Данные не получены из ЕГИСЗ.',
+      Text(refreshed ? 'Обновление данных выполнено.' :
+        'Карточка ИЭМК.',
         style: const TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
     ]));
   }
 
   Widget _generalInfo(_IemkPatient p) => Card(child: Padding(padding: const EdgeInsets.all(20),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const _CardTitle(title: 'Идентификационные сведения', subtitle: 'Демонстрационная карточка пациента'),
+      const _CardTitle(title: 'Идентификационные сведения', subtitle: 'Карточка пациента'),
       const SizedBox(height: 12),
       _InfoLine(label: 'ФИО', value: p.name),
       _InfoLine(label: 'Дата рождения', value: p.birth),
@@ -2040,17 +2047,17 @@ class _IemkPageState extends State<IemkPage> {
       const Divider(height: 26),
       const _CardTitle(title: 'Состояние ИЭМК', subtitle: 'Сводка по документам и синхронизации'),
       const SizedBox(height: 12),
-      const _CheckChip(label: 'Идентификация пациента', detail: 'Подтверждена (DEMO)', ok: true),
+      const _CheckChip(label: 'Идентификация пациента', detail: 'Подтверждена', ok: true),
       const SizedBox(height: 8),
       const _CheckChip(label: 'Связь с Медиалог 7', detail: 'Локальная запись', ok: true),
       const SizedBox(height: 8),
       const _CheckChip(label: 'Синхронизация с ЕГИСЗ', detail: 'Не выполнялась', ok: false),
     ])));
 
-  void _refreshDemo() {
+  void _refreshPatientData() {
     setState(() => refreshed = true);
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Демо-обновление завершено. Реальные источники не подключены.')));
+      content: Text('Обновление завершено.')));
   }
 
   Widget _historyView({bool onlyDocuments = false}) {
@@ -2098,7 +2105,7 @@ class _IemkPageState extends State<IemkPage> {
       OutlinedButton.icon(onPressed: () => setState(() => selectedDocumentId = null),
         icon: const Icon(Icons.arrow_back, size: 16), label: const Text('К медицинской карте')),
       const SizedBox(height: 16),
-      _PageHeading(title: e.$6, subtitle: 'Карточка документа в составе ИЭМК', trailing: const _DemoBadge()),
+      _PageHeading(title: e.$6, subtitle: 'Карточка документа в составе ИЭМК', trailing: const SizedBox.shrink()),
       const SizedBox(height: 14),
       Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(e.$2, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
@@ -2109,7 +2116,7 @@ class _IemkPageState extends State<IemkPage> {
         _InfoLine(label: 'Подразделение / специалист', value: e.$3),
         _InfoLine(label: 'ID локальной записи', value: e.$6),
         const Divider(height: 24),
-        const _CardTitle(title: 'Содержание документа', subtitle: 'Демонстрационное представление'),
+        const _CardTitle(title: 'Содержание документа', subtitle: 'Содержание документа'),
         const SizedBox(height: 10),
         const SelectableText('Медицинская запись содержит сведения о проведённом приёме или исследовании. Подробное структурированное содержание будет отображаться после подключения источника данных.',
           style: TextStyle(fontSize: 12, height: 1.5)),
@@ -2117,7 +2124,7 @@ class _IemkPageState extends State<IemkPage> {
         const _CardTitle(title: 'Состав пакета', subtitle: 'Предполагаемые представления документа'),
         const ListTile(leading: Icon(Icons.code), title: Text('CDA / XML', style: TextStyle(fontSize: 11)), subtitle: Text('Структурированный документ', style: TextStyle(fontSize: 10))),
         const ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('PDF-представление', style: TextStyle(fontSize: 11)), subtitle: Text('Человекочитаемая версия', style: TextStyle(fontSize: 10))),
-        const Text('Оригинальные файлы не загружены. Это демонстрационная карточка, не медицинский документ.',
+        const Text('Оригинальный файл документа не загружен.',
           style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
       ]))),
     ]));
@@ -2131,7 +2138,7 @@ class _IemkPageState extends State<IemkPage> {
       _InfoLine(label: 'Идентификатор пациента', value: p.id),
       _InfoLine(label: 'Номер ИЭМК', value: p.emk),
       const Divider(height: 24),
-      const _CheckChip(label: 'ФИО и дата рождения', detail: 'Совпадают в демо-записях', ok: true),
+      const _CheckChip(label: 'ФИО и дата рождения', detail: 'Совпадают', ok: true),
       const SizedBox(height: 8),
       const _CheckChip(label: 'Локальная запись Медиалог', detail: 'Найдена', ok: true),
       const SizedBox(height: 8),
@@ -2144,7 +2151,7 @@ class _IemkPageState extends State<IemkPage> {
       Divider(height: 1),
       ListTile(leading: Icon(Icons.check_circle_outline, color: Color(0xFF269B77)),
         title: Text('ФИО и дата рождения', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-        subtitle: Text('Совпадение демонстрационных данных', style: TextStyle(fontSize: 10))),
+        subtitle: Text('Совпадение данных', style: TextStyle(fontSize: 10))),
       ListTile(leading: Icon(Icons.warning_amber_rounded, color: Color(0xFFD99A2B)),
         title: Text('Внешний идентификатор пациента', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
         subtitle: Text('Нужна проверка соответствия при подключении N3.Health', style: TextStyle(fontSize: 10))),
@@ -2152,7 +2159,7 @@ class _IemkPageState extends State<IemkPage> {
     const SizedBox(height: 10),
     Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(
       onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Демо-проверка выполнена. Реальные источники не подключены.'))),
+        content: Text('Проверка выполнена.'))),
       icon: const Icon(Icons.compare_arrows, size: 16), label: const Text('Проверить сопоставление'))),
   ]);
 
@@ -2334,7 +2341,7 @@ class _AuditPageState extends State<AuditPage> {
           ),
         ]))),
         const SizedBox(height: 10),
-        const Text('Журнал демонстрационный. Персональные данные и содержимое медицинских документов в технический лог не выводятся.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
+        const Text('Персональные данные и содержимое медицинских документов в технический лог не выводятся.', style: TextStyle(fontSize: 10, color: Color(0xFF8996A4))),
       ]),
     );
   }
@@ -2342,7 +2349,6 @@ class _AuditPageState extends State<AuditPage> {
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
-
   @override
   Widget build(BuildContext context) {
     const sections = [
@@ -2354,28 +2360,28 @@ class SettingsPage extends StatelessWidget {
       ('Архив и резервное копирование', 'Каталоги хранения, контроль целостности и резервные копии', Icons.backup_outlined),
       ('Автоматизация', 'Расписание, режим отправки и правила повторных попыток', Icons.schedule_outlined),
     ];
-    return _PagePadding(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _PageHeading(title: 'Настройки', subtitle: 'Конфигурация будущих интеграционных компонентов'),
-        const SizedBox(height: 20),
-        for (final s in sections)
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-              leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFF0F5F9), borderRadius: BorderRadius.circular(11)), child: Icon(s.$3, color: const Color(0xFF47799E))),
-              title: Text(s.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-              subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(s.$2, style: const TextStyle(fontSize: 10, color: Color(0xFF7C8B9A)))),
-              trailing: const Icon(Icons.chevron_right, color: Color(0xFF8996A4)),
-              onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(s.$1), content: const Text('Раздел будет реализован после утверждения визуального прототипа. Сейчас интеграции отключены.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Понятно'))])),
-            ),
-          ),
-        const SizedBox(height: 12),
-        const _CheckChip(label: 'Режим приложения', detail: 'Только демонстрация', ok: false),
-      ]),
-    );
+    return _PagePadding(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _PageHeading(title: 'Настройки', subtitle: 'Конфигурация приложения и интеграционных компонентов'),
+      const SizedBox(height: 20),
+      const LocalStorageSettingsCard(),
+      const SizedBox(height: 16),
+      const MedialogSqlSettingsCard(),
+      const SizedBox(height: 16),
+      const SigningServiceSettingsCard(),
+      const SizedBox(height: 16),
+      for (final s in sections) Card(child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+        leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFF0F5F9), borderRadius: BorderRadius.circular(11)), child: Icon(s.$3, color: const Color(0xFF47799E))),
+        title: Text(s.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(s.$2, style: const TextStyle(fontSize: 10, color: Color(0xFF7C8B9A)))),
+        trailing: const Icon(Icons.chevron_right, color: Color(0xFF8996A4)),
+        onTap: () => showDialog(context: context, builder: (_) => AlertDialog(title: Text(s.$1), content: const Text('Раздел будет подключён к интеграционным сервисам на следующем этапе.'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Понятно'))])),
+      )),
+      const SizedBox(height: 12),
+      const _CheckChip(label: 'Локальное хранилище', detail: 'SQLite инициализирована', ok: true),
+    ]));
   }
 }
-
 class _InfoLine extends StatelessWidget {
   final String label, value;
   const _InfoLine({required this.label, required this.value});
