@@ -28,11 +28,15 @@ class MedialogSqlCheckResult {
     required this.database,
     required this.serverVersion,
     required this.serverName,
+    required this.doctorCount,
+    required this.certificateCount,
   });
 
   final String database;
   final String serverVersion;
   final String serverName;
+  final int doctorCount;
+  final int certificateCount;
 }
 
 class MedialogSqlSnapshot {
@@ -70,10 +74,20 @@ class MedialogSqlClient {
     final bridge = await _connect(settings);
     try {
       final rows = await bridge.queryServerInfo();
+      final tableCounts = await bridge.query('''
+        SELECT
+          (SELECT COUNT_BIG(*) FROM dbo.MEDECINS) AS doctor_count,
+          (SELECT COUNT_BIG(*) FROM dbo.CRYPTO_DATA) AS certificate_count
+      ''');
+      if (tableCounts.isEmpty) {
+        throw const FormatException('MEDIALOG не вернул результат проверки таблиц MEDECINS и CRYPTO_DATA.');
+      }
       return MedialogSqlCheckResult(
         database: rows['database_name']?.toString() ?? settings.database,
         serverVersion: rows['product_version']?.toString() ?? 'неизвестно',
         serverName: rows['server_name']?.toString() ?? settings.host,
+        doctorCount: int.tryParse(tableCounts.first['doctor_count']?.toString() ?? '') ?? 0,
+        certificateCount: int.tryParse(tableCounts.first['certificate_count']?.toString() ?? '') ?? 0,
       );
     } finally {
       await bridge.close();

@@ -126,7 +126,7 @@ class _SigningServiceSettingsCardState extends State<SigningServiceSettingsCard>
       if (!mounted) return;
       setState(() {
         _databaseConnected = true;
-        _message = 'Прямое подключение к MEDIALOG SQL успешно: ${result.serverName} / ${result.database}; SQL Server ${result.serverVersion}. Проверка выполнена через сохранённые SQL-настройки.';
+        _message = 'MEDIALOG SQL доступен: ${result.serverName} / ${result.database}; SQL Server ${result.serverVersion}. MEDECINS: ${result.doctorCount}; CRYPTO_DATA: ${result.certificateCount}. Чтение обеих таблиц подтверждено.';
       });
     } catch (error) {
       if (mounted) {

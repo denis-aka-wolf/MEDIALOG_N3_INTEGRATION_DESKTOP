@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/doctor_repository.dart';
 import 'local_storage_service.dart';
 import 'services/medialog_sync_service.dart';
+import 'services/medialog_sql_client.dart';
 
 class DoctorRegistryPage extends StatefulWidget {
   const DoctorRegistryPage({super.key});
@@ -26,7 +27,18 @@ class _DoctorRegistryPageState extends State<DoctorRegistryPage> {
   void initState() {
     super.initState();
     _repository = DoctorRepository(LocalStorageService.instance.database);
-    _load();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _load();
+    if (!mounted) return;
+    try {
+      final settings = await MedialogSqlClient.loadSavedSettings();
+      if (settings != null) await _synchronize();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
   }
 
   @override
