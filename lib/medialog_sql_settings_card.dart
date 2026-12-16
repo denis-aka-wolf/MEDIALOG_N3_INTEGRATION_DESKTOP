@@ -101,7 +101,7 @@ class _MedialogSqlSettingsCardState extends State<MedialogSqlSettingsCard> {
         _message = 'Соединение установлено. База: ${result.database}; сервер: ${result.serverName}; MEDIALOG: ${result.doctorCount} врачей, ${result.certificateCount} назначений; Netrika: ${result.netrikaExchangeCount} записей обмена, ${result.netrikaSemdCount} СЭМД, ${result.netrikaSignatureCount} подписей, ${result.nsiReferenceCount} справочников НСИ. Настройки сохранены.';
       });
     } catch (error) {
-      if (mounted) setState(() => _message = 'Ошибка подключения к MEDIALOG: $error');
+      if (mounted) setState(() => _message = 'Ошибка проверки Medialog / Netrika: $error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
