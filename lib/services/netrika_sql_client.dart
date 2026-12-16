@@ -71,7 +71,7 @@ class NetrikaSqlClient {
               CASE WHEN AddMedRecord IS NULL THEN 0 ELSE 1 END AS HasMedRecord
             FROM [Netrika].[dbo].[MSS_DATA_TO_NETRIKA]
             ORDER BY MSS_DATA_TO_NETRIKA_ID DESC
-          ''')),
+          '''));
         case 'signatures':
           return NetrikaWorkspaceData(rows: await bridge.query('''
             SELECT TOP (500)
@@ -174,7 +174,7 @@ class NetrikaSqlClient {
             FROM [Netrika].[dbo].[NSI_INFO]
             ORDER BY NameRUS
           ''');
-          return NetrikaWorkspaceData(catalog: catalog);
+          return NetrikaWorkspaceData(rows: const [], catalog: catalog);
         default:
           throw ArgumentError.value(section, 'section', 'Неизвестный раздел Netrika.');
       }
