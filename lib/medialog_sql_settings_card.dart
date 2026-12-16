@@ -152,7 +152,7 @@ class _MedialogSqlSettingsCardState extends State<MedialogSqlSettingsCard> {
             ]),
             const SizedBox(height: 12),
             DropdownButtonFormField<bool>(
-              value: _windowsAuth,
+              initialValue: _windowsAuth,
               decoration: const InputDecoration(labelText: 'Способ аутентификации'),
               items: const [
                 DropdownMenuItem(value: true, child: Text('Windows Authentication · текущая учётная запись')),
