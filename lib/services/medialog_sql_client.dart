@@ -30,6 +30,10 @@ class MedialogSqlCheckResult {
     required this.serverName,
     required this.doctorCount,
     required this.certificateCount,
+    required this.netrikaExchangeCount,
+    required this.netrikaSemdCount,
+    required this.netrikaSignatureCount,
+    required this.nsiReferenceCount,
   });
 
   final String database;
@@ -37,6 +41,10 @@ class MedialogSqlCheckResult {
   final String serverName;
   final int doctorCount;
   final int certificateCount;
+  final int netrikaExchangeCount;
+  final int netrikaSemdCount;
+  final int netrikaSignatureCount;
+  final int nsiReferenceCount;
 }
 
 class MedialogSqlSnapshot {
@@ -87,7 +95,11 @@ class MedialogSqlClient {
       final tableCounts = await bridge.query('''
         SELECT
           (SELECT COUNT_BIG(*) FROM dbo.MEDECINS) AS doctor_count,
-          (SELECT COUNT_BIG(*) FROM dbo.CRYPTO_DATA) AS certificate_count
+          (SELECT COUNT_BIG(*) FROM dbo.CRYPTO_DATA) AS certificate_count,
+          (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[MSS_DATA_TO_NETRIKA]) AS netrika_exchange_count,
+          (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[MSS_SEMD_DOC]) AS netrika_semd_count,
+          (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[ElectroDigSig]) AS netrika_signature_count,
+          (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[NSI_INFO]) AS nsi_reference_count
       ''');
       if (tableCounts.isEmpty) {
         throw const FormatException('MEDIALOG не вернул результат проверки таблиц MEDECINS и CRYPTO_DATA.');
@@ -98,6 +110,10 @@ class MedialogSqlClient {
         serverName: rows['server_name']?.toString() ?? settings.host,
         doctorCount: int.tryParse(tableCounts.first['doctor_count']?.toString() ?? '') ?? 0,
         certificateCount: int.tryParse(tableCounts.first['certificate_count']?.toString() ?? '') ?? 0,
+        netrikaExchangeCount: int.tryParse(tableCounts.first['netrika_exchange_count']?.toString() ?? '') ?? 0,
+        netrikaSemdCount: int.tryParse(tableCounts.first['netrika_semd_count']?.toString() ?? '') ?? 0,
+        netrikaSignatureCount: int.tryParse(tableCounts.first['netrika_signature_count']?.toString() ?? '') ?? 0,
+        nsiReferenceCount: int.tryParse(tableCounts.first['nsi_reference_count']?.toString() ?? '') ?? 0,
       );
     } finally {
       await bridge.close();
