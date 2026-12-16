@@ -98,7 +98,7 @@ class _MedialogSqlSettingsCardState extends State<MedialogSqlSettingsCard> {
       if (!mounted) return;
       setState(() {
         _result = result;
-        _message = 'Соединение установлено. База: ${result.database}; сервер: ${result.serverName}; версия SQL Server: ${result.serverVersion}. Настройки сохранены.';
+        _message = 'Соединение установлено. База: ${result.database}; сервер: ${result.serverName}; MEDIALOG: ${result.doctorCount} врачей, ${result.certificateCount} назначений; Netrika: ${result.netrikaExchangeCount} записей обмена, ${result.netrikaSemdCount} СЭМД, ${result.netrikaSignatureCount} подписей, ${result.nsiReferenceCount} справочников НСИ. Настройки сохранены.';
       });
     } catch (error) {
       if (mounted) setState(() => _message = 'Ошибка подключения к MEDIALOG: $error');
@@ -119,11 +119,11 @@ class _MedialogSqlSettingsCardState extends State<MedialogSqlSettingsCard> {
             const Row(children: [
               Icon(Icons.storage_outlined, color: Color(0xFF2878B8)),
               SizedBox(width: 10),
-              Expanded(child: Text('Подключение к MEDIALOG 7 · MS SQL Server',
+              Expanded(child: Text('Подключение к MEDIALOG 7 + Netrika · MS SQL Server',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
             ]),
             const SizedBox(height: 7),
-            const Text('Прямое подключение desktop-приложения к базе MEDIALOG. Параметры сохраняются в локальной SQLite, пароль SQL-аутентификации защищается Windows DPAPI для текущего пользователя.',
+            const Text('Прямое подключение desktop-приложения к SQL Server. Указанная база должна быть Medialog, а учётная запись должна иметь права чтения на Medialog и Netrika. Пароль SQL-аутентификации защищается Windows DPAPI для текущего пользователя.',
               style: TextStyle(fontSize: 11, color: Color(0xFF718096))),
             const SizedBox(height: 16),
             TextField(
