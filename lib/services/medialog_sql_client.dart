@@ -94,8 +94,8 @@ class MedialogSqlClient {
       final rows = await bridge.queryServerInfo();
       final tableCounts = await bridge.query('''
         SELECT
-          (SELECT COUNT_BIG(*) FROM dbo.MEDECINS) AS doctor_count,
-          (SELECT COUNT_BIG(*) FROM dbo.CRYPTO_DATA) AS certificate_count,
+          (SELECT COUNT_BIG(*) FROM [Medialog].[dbo].[MEDECINS]) AS doctor_count,
+          (SELECT COUNT_BIG(*) FROM [Medialog].[dbo].[CRYPTO_DATA]) AS certificate_count,
           (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[MSS_DATA_TO_NETRIKA]) AS netrika_exchange_count,
           (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[MSS_SEMD_DOC]) AS netrika_semd_count,
           (SELECT COUNT_BIG(*) FROM [Netrika].[dbo].[ElectroDigSig]) AS netrika_signature_count,
@@ -147,7 +147,7 @@ class MedialogSqlClient {
           CRT_PROVIDER_CODE,
           CRT_ALG_ID,
           CRT_STORAGE_CODE
-        FROM dbo.MEDECINS
+        FROM [Medialog].[dbo].[MEDECINS]
         ORDER BY MEDECINS_ID
       ''');
 
@@ -168,7 +168,7 @@ class MedialogSqlClient {
           DOCTOR_ID,
           ACTIVE,
           FIO
-        FROM dbo.CRYPTO_DATA
+        FROM [Medialog].[dbo].[CRYPTO_DATA]
         ORDER BY CRYPTO_DATA_ID
       ''');
 
